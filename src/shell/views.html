@@ -300,17 +300,19 @@
             </div>
 
             <div class="sub">
-              <label for="sound-gift">Sonido de notificación</label>
-              <div class="row">
-                <select class="input" id="sound-gift">
-                  <option value="gift">Campanilla neón</option>
-                  <option value="chime">Arpegio cristal</option>
-                  <option value="coin">Moneda retro</option>
-                  <option value="none">Sin sonido</option>
-                </select>
-                <button class="icon-btn" type="button" data-preview-sound="gift" data-select="sound-gift" aria-label="Escuchar sonido">
+              <label>Sonido de notificación</label>
+              <div class="sound-select-row">
+                <div class="sound-chosen-pill" data-open-sound-picker="gift" role="button" tabindex="0" aria-label="Elegir sonido para regalos">
+                  <span class="sound-pill-icon"><svg class="ic"><use href="#i-volume" /></svg></span>
+                  <span class="sound-pill-name" id="label-sound-gift">Campanilla neón</span>
+                </div>
+                <button class="icon-btn sound-play-btn" type="button" data-preview-sound="gift" aria-label="Escuchar sonido">
                   <svg class="ic"><use href="#i-play" /></svg>
                 </button>
+                <button class="btn btn--sm btn--neon" type="button" data-open-sound-picker="gift">
+                  <svg class="ic"><use href="#i-sparkles" /></svg> MyInstants
+                </button>
+                <input type="hidden" id="sound-gift" value="gift" />
               </div>
             </div>
 
@@ -343,17 +345,19 @@
             </div>
 
             <div class="sub">
-              <label for="sound-share">Sonido de notificación</label>
-              <div class="row">
-                <select class="input" id="sound-share">
-                  <option value="share">Barrido aire</option>
-                  <option value="pop">Pop doble</option>
-                  <option value="chime">Arpegio cristal</option>
-                  <option value="none">Sin sonido</option>
-                </select>
-                <button class="icon-btn" type="button" data-preview-sound="share" data-select="sound-share" aria-label="Escuchar sonido">
+              <label>Sonido de notificación</label>
+              <div class="sound-select-row">
+                <div class="sound-chosen-pill" data-open-sound-picker="share" role="button" tabindex="0" aria-label="Elegir sonido para compartidos">
+                  <span class="sound-pill-icon"><svg class="ic"><use href="#i-volume" /></svg></span>
+                  <span class="sound-pill-name" id="label-sound-share">Barrido aire</span>
+                </div>
+                <button class="icon-btn sound-play-btn" type="button" data-preview-sound="share" aria-label="Escuchar sonido">
                   <svg class="ic"><use href="#i-play" /></svg>
                 </button>
+                <button class="btn btn--sm btn--neon" type="button" data-open-sound-picker="share">
+                  <svg class="ic"><use href="#i-sparkles" /></svg> MyInstants
+                </button>
+                <input type="hidden" id="sound-share" value="share" />
               </div>
             </div>
 
@@ -381,17 +385,19 @@
             </div>
 
             <div class="sub">
-              <label for="sound-follow">Sonido de notificación</label>
-              <div class="row">
-                <select class="input" id="sound-follow">
-                  <option value="follow">Burbuja cálida</option>
-                  <option value="pop">Pop doble</option>
-                  <option value="coin">Moneda retro</option>
-                  <option value="none">Sin sonido</option>
-                </select>
-                <button class="icon-btn" type="button" data-preview-sound="follow" data-select="sound-follow" aria-label="Escuchar sonido">
+              <label>Sonido de notificación</label>
+              <div class="sound-select-row">
+                <div class="sound-chosen-pill" data-open-sound-picker="follow" role="button" tabindex="0" aria-label="Elegir sonido para seguidores">
+                  <span class="sound-pill-icon"><svg class="ic"><use href="#i-volume" /></svg></span>
+                  <span class="sound-pill-name" id="label-sound-follow">Burbuja cálida</span>
+                </div>
+                <button class="icon-btn sound-play-btn" type="button" data-preview-sound="follow" aria-label="Escuchar sonido">
                   <svg class="ic"><use href="#i-play" /></svg>
                 </button>
+                <button class="btn btn--sm btn--neon" type="button" data-open-sound-picker="follow">
+                  <svg class="ic"><use href="#i-sparkles" /></svg> MyInstants
+                </button>
+                <input type="hidden" id="sound-follow" value="follow" />
               </div>
             </div>
 
@@ -410,10 +416,15 @@
           </div>
           <div class="range-list mt-12" id="gift-ranges-list"></div>
           <div class="divider"></div>
-          <label class="card-sub" for="custom-sound-input" style="display:block;margin-bottom:6px;font-weight:600">Agregar sonido desde el dispositivo</label>
-          <input class="input" id="custom-sound-name" type="text" placeholder="Nombre del sonido (opcional)" />
-          <input class="input mt-12" id="custom-sound-input" type="file" accept="audio/*" />
-          <p class="card-sub mt-12" style="margin-bottom:0">Formatos recomendados: MP3, WAV u OGG. Se guardan solo en este dispositivo.</p>
+          <div class="row row--between" style="gap:12px;align-items:center">
+            <div>
+              <b style="color:#f4f1ff;font-size:13.5px">Biblioteca de sonidos</b>
+              <p class="card-sub" style="margin:2px 0 0">Explora miles de audios en MyInstants o sube tus propios audios.</p>
+            </div>
+            <button class="btn btn--sm btn--neon" type="button" data-open-sound-picker="library">
+              <svg class="ic"><use href="#i-sparkles" /></svg> Ver audios
+            </button>
+          </div>
           <div class="range-list mt-12" id="custom-sounds-list"></div>
         </article>
 

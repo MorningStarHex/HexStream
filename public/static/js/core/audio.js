@@ -1,3 +1,4 @@
+import { TRENDING_SOUNDS, filterLocalSounds, searchMyInstants } from './sounds-catalog.js';
 /* ============================================================
    HexStream · audio.js
    · TTS nativo del dispositivo (solo comentarios)
@@ -335,13 +336,83 @@ export const SOUNDS = {
   none: { label: 'Sin sonido' },
 };
 
+let activeAudioElement = null;
+
+export function stopAudio() {
+  if (activeAudioElement) {
+    try {
+      activeAudioElement.pause();
+      activeAudioElement.currentTime = 0;
+    } catch (e) {}
+    activeAudioElement = null;
+    store.emit("audio:stopped");
+  }
+}
+
+export function playAudioUrl(url, onEnd) {
+  stopAudio();
+  if (!url) return null;
+  try {
+    const audio = new Audio(url);
+    const vol = store.settings.alerts?.volume ?? 0.8;
+    audio.volume = Math.max(0, Math.min(1, Number(vol) || 0.8));
+    activeAudioElement = audio;
+    store.emit("audio:playing", { url });
+    audio.addEventListener("ended", () => {
+      if (activeAudioElement === audio) activeAudioElement = null;
+      store.emit("audio:stopped", { url });
+      if (typeof onEnd === "function") onEnd();
+    });
+    audio.addEventListener("error", () => {
+      if (activeAudioElement === audio) activeAudioElement = null;
+      store.emit("audio:stopped", { url });
+    });
+    audio.play().catch(() => {
+      if (activeAudioElement === audio) activeAudioElement = null;
+      store.emit("audio:stopped", { url });
+    });
+    return audio;
+  } catch (e) {
+    console.warn("Error reproduciendo audio:", e);
+    return null;
+  }
+}
+
+export function getSoundName(id) {
+  if (!id || id === "none") return "Sin sonido";
+  if (SOUNDS[id]) return SOUNDS[id].label;
+  const custom = store.settings.sounds?.custom?.find((s) => s.id === id);
+  if (custom) return custom.name;
+  const myinstant = (store.settings.sounds?.myinstants || []).find((s) => s.id === id)
+    || TRENDING_SOUNDS.find((s) => s.id === id);
+  if (myinstant) return myinstant.name;
+  return id;
+}
+
 export function playSound(name) {
-  if (!name || name === 'none') return;
-  const custom = store.settings.sounds?.custom?.find((s) => s.id === name);
-  if (custom?.dataUrl) {
-    try { const audio = new Audio(custom.dataUrl); audio.volume = store.settings.alerts.volume; audio.play().catch(() => {}); } catch (e) { /* noop */ }
+  if (!name || name === "none") return;
+
+  // 1) URL directa
+  if (typeof name === "string" && (name.startsWith("http://") || name.startsWith("https://") || name.startsWith("data:audio"))) {
+    playAudioUrl(name);
     return;
   }
+
+  // 2) Sonidos subidos por el usuario
+  const custom = store.settings.sounds?.custom?.find((s) => s.id === name);
+  if (custom?.dataUrl || custom?.url) {
+    playAudioUrl(custom.dataUrl || custom.url);
+    return;
+  }
+
+  // 3) Sonidos de MyInstants o guardados
+  const myinstant = (store.settings.sounds?.myinstants || []).find((s) => s.id === name)
+    || TRENDING_SOUNDS.find((s) => s.id === name);
+  if (myinstant?.url) {
+    playAudioUrl(myinstant.url);
+    return;
+  }
+
   const ctx = SoundBank.ctx();
   if (!ctx) return;
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -455,3 +526,5 @@ export function audioState() {
 }
 
 export { SpeechRecognitionCtor };
+
+export { TRENDING_SOUNDS, filterLocalSounds, searchMyInstants };

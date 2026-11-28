@@ -189,6 +189,85 @@
     </div>
   </div>
 
+  <!-- ══════════ SOUND PICKER MODAL (ESTILO TIKOPS / MYINSTANTS) ══════════ -->
+  <div class="modal" id="modal-sounds" hidden role="dialog" aria-modal="true" aria-labelledby="sounds-modal-title">
+    <div class="modal-sheet modal-sheet--sounds">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      
+      <div class="modal-head">
+        <button class="icon-btn" type="button" data-close-modal aria-label="Atrás">
+          <svg class="ic"><use href="#i-chevron-left" /></svg>
+        </button>
+        <h2 id="sounds-modal-title">Elegir un sonido</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">
+          <svg class="ic"><use href="#i-x" /></svg>
+        </button>
+      </div>
+
+      <!-- Pestañas internas del modal: MyInstants | Tus sonidos | Subir -->
+      <div class="sound-modal-tabs" role="tablist">
+        <button class="sound-tab-btn is-active" type="button" data-sound-tab="myinstants">
+          <svg class="ic"><use href="#i-sparkles" /></svg> MyInstants
+        </button>
+        <button class="sound-tab-btn" type="button" data-sound-tab="yours">
+          <svg class="ic"><use href="#i-volume" /></svg> Tus sonidos
+        </button>
+        <button class="sound-tab-btn" type="button" data-sound-tab="upload">
+          <svg class="ic"><use href="#i-upload" /></svg> Subir
+        </button>
+      </div>
+
+      <!-- TAB: MYINSTANTS -->
+      <div class="sound-tab-view is-active" id="sound-tab-view-myinstants">
+        <div class="search-box">
+          <svg class="ic search-ic"><use href="#i-search" /></svg>
+          <input class="search-input" id="myinstants-search-input" type="search" placeholder="Buscar en MyInstants..." autocomplete="off" />
+          <button class="search-clear-btn" id="myinstants-search-clear" type="button" aria-label="Limpiar búsqueda" hidden>
+            <svg class="ic"><use href="#i-x" /></svg>
+          </button>
+        </div>
+
+        <div class="sound-quick-tags" id="myinstants-quick-tags">
+          <button class="sound-tag-chip is-active" type="button" data-tag-query="">🔥 Tendencias</button>
+          <button class="sound-tag-chip" type="button" data-tag-query="meme">😂 Memes</button>
+          <button class="sound-tag-chip" type="button" data-tag-query="gaming">🎮 Gaming</button>
+          <button class="sound-tag-chip" type="button" data-tag-query="tiktok">✨ TikTok</button>
+          <button class="sound-tag-chip" type="button" data-tag-query="bell">🔔 Alertas</button>
+        </div>
+
+        <div class="section-label-sub" id="myinstants-list-header">TRENDING</div>
+        <div class="sounds-list" id="myinstants-list">
+          <div class="sounds-loading">Cargando catálogo de sonidos…</div>
+        </div>
+      </div>
+
+      <!-- TAB: TUS SONIDOS -->
+      <div class="sound-tab-view" id="sound-tab-view-yours">
+        <div class="section-label-sub">SONIDOS BÁSICOS Y GUARDADOS</div>
+        <div class="sounds-list" id="yours-list"></div>
+      </div>
+
+      <!-- TAB: SUBIR -->
+      <div class="sound-tab-view" id="sound-tab-view-upload">
+        <article class="card upload-sound-card">
+          <h3 class="card-title"><svg class="ic" style="color:var(--cyan)"><use href="#i-upload" /></svg> Subir audio local</h3>
+          <p class="card-sub mt-12">Sube un archivo de audio (MP3, WAV u OGG) desde tu celular para usarlo como sonido de alerta.</p>
+          
+          <label class="card-sub mt-12" for="upload-sound-name" style="display:block;font-weight:600">Nombre del sonido</label>
+          <input class="input" id="upload-sound-name" type="text" placeholder="Ej: Mi alerta favorita" />
+
+          <label class="card-sub mt-12" for="upload-sound-file" style="display:block;font-weight:600">Archivo de audio</label>
+          <input class="input" id="upload-sound-file" type="file" accept="audio/*" />
+
+          <button class="btn btn--block btn--neon mt-12" id="btn-save-uploaded-sound" type="button">
+            <svg class="ic"><use href="#i-check" /></svg> Guardar y usar
+          </button>
+        </article>
+      </div>
+
+    </div>
+  </div>
+
   <!-- ══════════ ALERT OVERLAY ══════════ -->
   <div class="alert-layer" id="alert-layer" aria-live="polite" aria-atomic="false"></div>
 

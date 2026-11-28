@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS = {
     maxQueue: 25,
   },
 
-  sounds: { custom: [] },
+  sounds: { custom: [], myinstants: [] },
 
   alerts: {
     gift: {
@@ -95,7 +95,8 @@ function hydrate(saved) {
     follow: { ...base.alerts.follow, ...((saved.alerts && saved.alerts.follow) || {}) },
   };
   merged.sounds = { ...base.sounds, ...(saved.sounds || {}) };
-  merged.sounds.custom = Array.isArray(merged.sounds.custom) ? merged.sounds.custom.slice(0, 12) : [];
+  merged.sounds.custom = Array.isArray(merged.sounds.custom) ? merged.sounds.custom.slice(0, 30) : [];
+  merged.sounds.myinstants = Array.isArray(merged.sounds.myinstants) ? merged.sounds.myinstants.slice(0, 50) : [];
 
   merged.tts.volume = clamp(Number(merged.tts.volume), 0, 1, 0.9);
   merged.tts.pitch = clamp(Number(merged.tts.pitch), 0.5, 1.8, 1);

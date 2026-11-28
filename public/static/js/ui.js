@@ -4,7 +4,7 @@
    ============================================================ */
 
 import { store, setPath, normalizeRoom, formatNumber, formatUptime, initials } from './core/store.js';
-import { tts, playSound, playAlert, unlockAudio, audioState, SOUNDS } from './core/audio.js';
+import { tts, playSound, playAlert, unlockAudio, audioState, SOUNDS, stopAudio, playAudioUrl, getSoundName, TRENDING_SOUNDS, searchMyInstants, filterLocalSounds } from './core/audio.js';
 import {
   addComment, addAlert, skipCurrent, setPaused, getItems, rerun, removeItem,
   clearRead, clearAll, pump,
@@ -532,23 +532,203 @@ function soundOptions(selected) {
     .map(([id, label]) => `<option value="${escapeHTML(id)}"${id === selected ? ' selected' : ''}>${escapeHTML(label)}</option>`).join('');
 }
 
+
+/* ============================================================
+   Selector de sonidos avanzado (Estilo TikOps / MyInstants)
+   ============================================================ */
+
+let currentSoundTarget = "gift"; // "gift" | "share" | "follow" | "r..." | "library"
+let currentSoundModalTab = "myinstants";
+let activePlayingUrl = null;
+let activePlayingBtn = null;
+let searchDebounceTimer = null;
+
+function soundItemHTML(s) {
+  const isPlaying = activePlayingUrl && activePlayingUrl === s.url;
+  return `
+    <div class="sound-item" data-sound-id="${escapeHTML(s.id)}">
+      <button class="sound-item-play${isPlaying ? " is-playing" : ""}" type="button" data-sound-play-url="${escapeHTML(s.url || "")}" data-sound-fallback-id="${escapeHTML(s.id)}" aria-label="Escuchar ${escapeHTML(s.name)}">
+        <svg class="ic"><use href="${isPlaying ? "#i-stop" : "#i-play"}"/></svg>
+      </button>
+      <div class="sound-item-info">
+        <span class="sound-item-name">${escapeHTML(s.name)}</span>
+        <span class="sound-item-tag">${escapeHTML(s.tag || "MyInstants")}</span>
+      </div>
+      <button class="btn--sound-use" type="button" data-use-sound="${escapeHTML(s.id)}" data-sound-name="${escapeHTML(s.name)}" data-sound-url="${escapeHTML(s.url || "")}">
+        + Usar
+      </button>
+    </div>
+  `;
+}
+
+function toggleSoundPreview(btn, url, fallbackId) {
+  unlockAudio();
+  if (activePlayingBtn === btn) {
+    stopAudio();
+    activePlayingBtn.classList.remove("is-playing");
+    activePlayingBtn.innerHTML = '<svg class="ic"><use href="#i-play"/></svg>';
+    activePlayingBtn = null;
+    activePlayingUrl = null;
+    return;
+  }
+  if (activePlayingBtn) {
+    activePlayingBtn.classList.remove("is-playing");
+    activePlayingBtn.innerHTML = '<svg class="ic"><use href="#i-play"/></svg>';
+  }
+  btn.classList.add("is-playing");
+  btn.innerHTML = '<svg class="ic"><use href="#i-stop"/></svg>';
+  activePlayingBtn = btn;
+  activePlayingUrl = url;
+
+  const onEnd = () => {
+    if (activePlayingBtn === btn) {
+      btn.classList.remove("is-playing");
+      btn.innerHTML = '<svg class="ic"><use href="#i-play"/></svg>';
+      activePlayingBtn = null;
+      activePlayingUrl = null;
+    }
+  };
+
+  if (url) {
+    playAudioUrl(url, onEnd);
+  } else if (fallbackId) {
+    playSound(fallbackId);
+    setTimeout(onEnd, 1200);
+  }
+}
+
+async function loadMyInstantsTab(query = "") {
+  const container = $("#myinstants-list");
+  const header = $("#myinstants-list-header");
+  if (!container) return;
+  const cleanQ = query.trim();
+  if (!cleanQ) {
+    if (header) header.textContent = "TRENDING";
+    container.innerHTML = TRENDING_SOUNDS.map(soundItemHTML).join("");
+    return;
+  }
+  if (header) header.textContent = `RESULTADOS: «${cleanQ}»`;
+  container.innerHTML = '<div class="sounds-loading"><svg class="ic spin" style="width:18px;height:18px"><use href="#i-refresh"/></svg> Buscando en MyInstants…</div>';
+  try {
+    const list = await searchMyInstants(cleanQ);
+    if (!list || !list.length) {
+      container.innerHTML = `<div class="sounds-empty">No se encontraron sonidos para «${escapeHTML(cleanQ)}».</div>`;
+      return;
+    }
+    container.innerHTML = list.map(soundItemHTML).join("");
+  } catch (e) {
+    container.innerHTML = '<div class="sounds-empty">No se pudo cargar MyInstants. Mostrando catálogo local.</div>';
+  }
+}
+
+function loadYoursTab() {
+  const container = $("#yours-list");
+  if (!container) return;
+  const builtins = Object.entries(SOUNDS).filter(([id]) => id !== "none").map(([id, item]) => ({
+    id,
+    name: item.label,
+    tag: "Sintetizador neón",
+    url: "",
+  }));
+  const myinstants = (store.settings.sounds?.myinstants || []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    tag: "MyInstants guardado",
+    url: s.url,
+  }));
+  const customs = (store.settings.sounds?.custom || []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    tag: "Audio local",
+    url: s.dataUrl || s.url || "",
+  }));
+
+  const all = [...builtins, ...myinstants, ...customs];
+  container.innerHTML = all.map(soundItemHTML).join("");
+}
+
+export function openSoundModal(target = "gift", defaultTab = "myinstants") {
+  currentSoundTarget = target;
+  currentSoundModalTab = defaultTab;
+  switchSoundModalTab(defaultTab);
+  loadMyInstantsTab("");
+  loadYoursTab();
+  openModal("modal-sounds");
+}
+
+function switchSoundModalTab(tab) {
+  currentSoundModalTab = tab;
+  $$(".sound-tab-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.soundTab === tab));
+  $$(".sound-tab-view").forEach((v) => v.classList.toggle("is-active", v.id === `sound-tab-view-${tab}`));
+}
+
+function applySoundChoice(soundId, soundName, soundUrl) {
+  stopAudio();
+  if (activePlayingBtn) {
+    activePlayingBtn.classList.remove("is-playing");
+    activePlayingBtn.innerHTML = '<svg class="ic"><use href="#i-play"/></svg>';
+    activePlayingBtn = null;
+    activePlayingUrl = null;
+  }
+
+  // Guardar en favoritos de MyInstants para que esté siempre en "Tus sonidos"
+  if (soundUrl && !soundUrl.startsWith("data:")) {
+    if (!store.settings.sounds.myinstants) store.settings.sounds.myinstants = [];
+    if (!store.settings.sounds.myinstants.some((x) => x.id === soundId)) {
+      store.settings.sounds.myinstants.push({ id: soundId, name: soundName, url: soundUrl });
+      store.settings.sounds.myinstants = store.settings.sounds.myinstants.slice(-40);
+    }
+  }
+
+  if (["gift", "share", "follow"].includes(currentSoundTarget)) {
+    setPath(`alerts.${currentSoundTarget}.sound`, soundId);
+    const hidden = $(`#sound-${currentSoundTarget}`);
+    if (hidden) hidden.value = soundId;
+    const label = $(`#label-sound-${currentSoundTarget}`);
+    if (label) label.textContent = soundName;
+  } else if (currentSoundTarget && currentSoundTarget.startsWith("r")) {
+    const range = (store.settings.alerts.gift.ranges || []).find((r) => r.id === currentSoundTarget);
+    if (range) {
+      range.sound = soundId;
+      store.save();
+      renderGiftRanges();
+  syncAlertSoundsLabels();
+    }
+  }
+  store.save();
+  closeModal("modal-sounds");
+  toast(`Sonido «${soundName}» aplicado`, "ok");
+  unlockAudio();
+  playSound(soundId);
+}
+
 function renderGiftRanges() {
   const list = $('#gift-ranges-list');
   if (!list) return;
   const ranges = store.settings.alerts.gift.ranges || [];
   list.innerHTML = ranges.length ? ranges.map((r, i) => `
-    <div class="card range-row" data-range-id="${escapeHTML(r.id)}" style="padding:10px;margin-bottom:8px">
+    <div class="card range-row" data-range-id="${escapeHTML(r.id)}" style="padding:12px;margin-bottom:10px;border-color:rgba(0,242,254,0.18)">
       <div class="row row--between" style="gap:8px;align-items:center">
-        <b style="font-size:12px">Rango ${i + 1}</b>
+        <b style="font-size:13px;color:#f1f5f9">Rango ${i + 1}: ${Number(r.min) || 0} a ${r.max == null ? "∞" : r.max} monedas</b>
         <button class="icon-btn" type="button" data-remove-range="${escapeHTML(r.id)}" aria-label="Eliminar rango"><svg class="ic"><use href="#i-trash"/></svg></button>
       </div>
       <div class="row mt-12" style="gap:8px;align-items:end">
         <label class="card-sub" style="flex:1">Desde<input class="input" data-range-field="min" type="number" min="0" step="1" value="${Number(r.min) || 0}" /></label>
-        <label class="card-sub" style="flex:1">Hasta<input class="input" data-range-field="max" type="number" min="0" step="1" placeholder="Sin límite" value="${r.max == null ? '' : Number(r.max)}" /></label>
+        <label class="card-sub" style="flex:1">Hasta<input class="input" data-range-field="max" type="number" min="0" step="1" placeholder="Sin límite" value="${r.max == null ? "" : Number(r.max)}" /></label>
       </div>
-      <label class="card-sub mt-12" style="display:block">Sonido<select class="input" data-range-field="sound">${soundOptions(r.sound)}</select></label>
-      <button class="btn btn--sm btn--ghost mt-12" type="button" data-preview-range="${escapeHTML(r.id)}"><svg class="ic"><use href="#i-play"/></svg> Probar este rango</button>
-    </div>`).join('') : '<p class="card-sub">Añade un rango para asignar sonidos por cantidad de monedas.</p>';
+      <div class="row row--between mt-12" style="gap:8px;align-items:center">
+        <div class="sound-chosen-pill" style="flex:1" data-open-range-sound="${escapeHTML(r.id)}" role="button" tabindex="0">
+          <span class="sound-pill-icon"><svg class="ic"><use href="#i-volume"/></svg></span>
+          <span class="sound-pill-name">${escapeHTML(getSoundName(r.sound))}</span>
+        </div>
+        <button class="icon-btn sound-play-btn" type="button" data-preview-range="${escapeHTML(r.id)}" aria-label="Probar sonido">
+          <svg class="ic"><use href="#i-play"/></svg>
+        </button>
+        <button class="btn btn--sm btn--neon" type="button" data-open-range-sound="${escapeHTML(r.id)}">
+          <svg class="ic"><use href="#i-sparkles"/></svg> MyInstants
+        </button>
+      </div>
+    </div>`).join("") : '<p class="card-sub">Añade un rango para asignar sonidos por cantidad de monedas.</p>';
 
   const customList = $('#custom-sounds-list');
   if (customList) customList.innerHTML = (store.settings.sounds?.custom || []).map((sound) => `
@@ -579,7 +759,8 @@ function bindGiftRanges() {
   list.addEventListener('change', (e) => { const row = e.target.closest('[data-range-id]'); if (row) { saveRangeFromElement(row); if (e.target.matches('[data-range-field="sound"]')) playSound(e.target.value); } });
   list.addEventListener('click', (e) => {
     const remove = e.target.closest('[data-remove-range]');
-    if (remove) { store.settings.alerts.gift.ranges = store.settings.alerts.gift.ranges.filter((r) => r.id !== remove.dataset.removeRange); store.save(); renderGiftRanges(); return; }
+    if (remove) { store.settings.alerts.gift.ranges = store.settings.alerts.gift.ranges.filter((r) => r.id !== remove.dataset.removeRange); store.save(); renderGiftRanges();
+  syncAlertSoundsLabels(); return; }
     const preview = e.target.closest('[data-preview-range]');
     if (preview) { const r = store.settings.alerts.gift.ranges.find((x) => x.id === preview.dataset.previewRange); if (r) { unlockAudio(); playSound(r.sound); } }
   });
@@ -587,18 +768,21 @@ function bindGiftRanges() {
     const ranges = store.settings.alerts.gift.ranges || [];
     ranges.push({ id: `r${Date.now()}`, min: ranges.length ? (Number(ranges[ranges.length - 1].max) || Number(ranges[ranges.length - 1].min) || 0) + 1 : 1, max: null, sound: 'coin', label: `Rango ${ranges.length + 1}` });
     store.save(); renderGiftRanges();
+  syncAlertSoundsLabels();
   });
 
   $('#custom-sound-input')?.addEventListener('change', (e) => {
     const file = e.target.files?.[0]; if (!file) return;
     if (file.size > 4 * 1024 * 1024) { toast('El sonido debe pesar menos de 4 MB.', 'warn'); e.target.value = ''; return; }
     const reader = new FileReader();
-    reader.onload = () => { const name = $('#custom-sound-name')?.value.trim() || file.name.replace(/\.[^.]+$/, ''); store.settings.sounds.custom.push({ id: `custom-${Date.now()}`, name, dataUrl: reader.result }); store.settings.sounds.custom = store.settings.sounds.custom.slice(-12); store.save(); renderGiftRanges(); toast(`Sonido «${name}» agregado.`, 'ok'); e.target.value = ''; if ($('#custom-sound-name')) $('#custom-sound-name').value = ''; };
+    reader.onload = () => { const name = $('#custom-sound-name')?.value.trim() || file.name.replace(/\.[^.]+$/, ''); store.settings.sounds.custom.push({ id: `custom-${Date.now()}`, name, dataUrl: reader.result }); store.settings.sounds.custom = store.settings.sounds.custom.slice(-12); store.save(); renderGiftRanges();
+  syncAlertSoundsLabels(); toast(`Sonido «${name}» agregado.`, 'ok'); e.target.value = ''; if ($('#custom-sound-name')) $('#custom-sound-name').value = ''; };
     reader.readAsDataURL(file);
   });
   $('#custom-sounds-list')?.addEventListener('click', (e) => {
     const id = e.target.closest('[data-remove-custom]')?.dataset.removeCustom;
-    if (id) { store.settings.sounds.custom = store.settings.sounds.custom.filter((x) => x.id !== id); store.save(); renderGiftRanges(); return; }
+    if (id) { store.settings.sounds.custom = store.settings.sounds.custom.filter((x) => x.id !== id); store.save(); renderGiftRanges();
+  syncAlertSoundsLabels(); return; }
     const preview = e.target.closest('[data-preview-custom]')?.dataset.previewCustom;
     if (preview) { unlockAudio(); playSound(preview); }
   });
@@ -651,15 +835,13 @@ export function startSession() {
     $('#room-input')?.focus();
     return;
   }
+  const bridgeUrl = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
   if (!store.settings.bridgeUrl) {
-    toast('Activa el puente HexStream para leer tu Live real.', 'warn', 5000);
-    openModal('modal-settings');
-    setTimeout(() => $('#bridge-input')?.focus(), 420);
-    return;
+    setPath('bridgeUrl', bridgeUrl);
   }
   setPath('room', room);
   setRoom(room);
-  connectBridge(store.settings.bridgeUrl, room);
+  connectBridge(bridgeUrl, room);
 }
 
 export function stopSession() {
@@ -869,6 +1051,7 @@ export function bindUI() {
 
   /* --- Rangos y sonidos personalizados --- */
   bindGiftRanges();
+  bindSoundModal();
 
   /* --- Reglas de alerta --- */
   $$('.rule').forEach((rule) => {
@@ -1206,6 +1389,7 @@ export function syncAll() {
   syncSwitches();
   syncVoiceUI();
   renderGiftRanges();
+  syncAlertSoundsLabels();
   syncPauseUI();
   updateConnUI();
   updateMetrics();
@@ -1240,3 +1424,120 @@ export function startUptimeTicker() {
 }
 
 export { $, $$ };
+
+
+export function syncAlertSoundsLabels() {
+  ["gift", "share", "follow"].forEach((k) => {
+    const s = store.settings.alerts[k]?.sound || k;
+    const label = $(`#label-sound-${k}`);
+    if (label) label.textContent = getSoundName(s);
+    const hidden = $(`#sound-${k}`);
+    if (hidden) hidden.value = s;
+  });
+}
+
+
+function bindSoundModal() {
+  document.addEventListener("click", (e) => {
+    const openBtn = e.target.closest("[data-open-sound-picker]");
+    if (openBtn) {
+      const target = openBtn.dataset.openSoundPicker || "gift";
+      openSoundModal(target, "myinstants");
+      return;
+    }
+
+    const rangeBtn = e.target.closest("[data-open-range-sound]");
+    if (rangeBtn) {
+      const target = rangeBtn.dataset.openRangeSound;
+      openSoundModal(target, "myinstants");
+      return;
+    }
+
+    const playBtn = e.target.closest("[data-sound-play-url]");
+    if (playBtn) {
+      e.stopPropagation();
+      const url = playBtn.dataset.soundPlayUrl;
+      const fallbackId = playBtn.dataset.soundFallbackId;
+      toggleSoundPreview(playBtn, url, fallbackId);
+      return;
+    }
+
+    const useBtn = e.target.closest("[data-use-sound]");
+    if (useBtn) {
+      e.stopPropagation();
+      const id = useBtn.dataset.useSound;
+      const name = useBtn.dataset.soundName || id;
+      const url = useBtn.dataset.soundUrl || "";
+      applySoundChoice(id, name, url);
+      return;
+    }
+
+    const tabBtn = e.target.closest("[data-sound-tab]");
+    if (tabBtn) {
+      switchSoundModalTab(tabBtn.dataset.soundTab);
+      return;
+    }
+
+    const tagChip = e.target.closest("[data-tag-query]");
+    if (tagChip) {
+      $$(".sound-tag-chip").forEach((c) => c.classList.toggle("is-active", c === tagChip));
+      const q = tagChip.dataset.tagQuery || "";
+      const input = $("#myinstants-search-input");
+      if (input) input.value = q;
+      const clearBtn = $("#myinstants-search-clear");
+      if (clearBtn) clearBtn.hidden = !q;
+      loadMyInstantsTab(q);
+      return;
+    }
+  });
+
+  const searchInput = $("#myinstants-search-input");
+  const searchClear = $("#myinstants-search-clear");
+
+  searchInput?.addEventListener("input", (e) => {
+    const val = e.target.value.trim();
+    if (searchClear) searchClear.hidden = !val;
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      loadMyInstantsTab(val);
+    }, 280);
+  });
+
+  searchClear?.addEventListener("click", () => {
+    if (searchInput) {
+      searchInput.value = "";
+      searchInput.focus();
+    }
+    searchClear.hidden = true;
+    $$(".sound-tag-chip").forEach((c, i) => c.classList.toggle("is-active", i === 0));
+    loadMyInstantsTab("");
+  });
+
+  $("#btn-save-uploaded-sound")?.addEventListener("click", () => {
+    const fileInput = $("#upload-sound-file");
+    const nameInput = $("#upload-sound-name");
+    const file = fileInput?.files?.[0];
+    if (!file) {
+      toast("Por favor selecciona un archivo de audio.", "warn");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast("El archivo debe pesar menos de 5 MB.", "warn");
+      return;
+    }
+    const name = nameInput?.value.trim() || file.name.replace(/\.[^.]+$/, "");
+    const reader = new FileReader();
+    reader.onload = () => {
+      const soundId = `custom-${Date.now()}`;
+      if (!store.settings.sounds.custom) store.settings.sounds.custom = [];
+      store.settings.sounds.custom.push({ id: soundId, name, dataUrl: reader.result });
+      store.settings.sounds.custom = store.settings.sounds.custom.slice(-25);
+      store.save();
+      fileInput.value = "";
+      if (nameInput) nameInput.value = "";
+      applySoundChoice(soundId, name, reader.result);
+      toast(`Sonido «${name}» guardado.`, "ok");
+    };
+    reader.readAsDataURL(file);
+  });
+}

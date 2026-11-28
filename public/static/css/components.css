@@ -1138,3 +1138,449 @@ body.eco .btn-neon::after { display: none; }
 .audience-icon .ic { width:17px; height:17px; }
 #voice-select, #tts-audience { border-color:rgba(192,132,252,.34); background:linear-gradient(120deg,rgba(17,12,37,.98),rgba(31,17,52,.98)); color:#f5eaff; }
 #voice-select:focus, #tts-audience:focus { border-color:#d879ff; box-shadow:0 0 0 3px rgba(216,121,255,.13),0 0 22px rgba(56,189,248,.12); }
+
+/* ============================================================
+   HexStream · Sound Picker Modal (Estilo TikOps / MyInstants) & Neon Tabs
+   ============================================================ */
+
+/* ---------------- Neon Tabs & Navigation ---------------- */
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  margin: 4px 0 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(0, 242, 254, 0.18) !important;
+  background: rgba(10, 14, 23, 0.85) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: #8b9bb4;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: all 0.22s var(--ease);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tab:active {
+  transform: scale(0.96);
+}
+
+.tab svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.75;
+  transition: all 0.22s var(--ease);
+}
+
+.tab:hover {
+  color: #e2e8f0;
+}
+
+.tab.is-active {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, rgba(0, 242, 254, 0.22) 0%, rgba(217, 70, 239, 0.26) 100%) !important;
+  border-color: rgba(0, 242, 254, 0.5) !important;
+  box-shadow: 0 0 18px rgba(0, 242, 254, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.25) !important;
+  text-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+}
+
+.tab.is-active svg {
+  opacity: 1;
+  color: #00f2fe !important;
+  filter: drop-shadow(0 0 6px rgba(0, 242, 254, 0.7));
+}
+
+/* ---------------- Neon Filter Tabs (Cola) ---------------- */
+.filter-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(13, 18, 28, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.filter-tabs button {
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #8b9bb4;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+
+.filter-tabs button.is-active {
+  color: #00f2fe;
+  background: rgba(0, 242, 254, 0.12);
+  border-color: rgba(0, 242, 254, 0.35);
+  box-shadow: 0 0 10px rgba(0, 242, 254, 0.2);
+}
+
+/* ---------------- Botón Neón ---------------- */
+.btn--neon {
+  background: linear-gradient(135deg, rgba(0, 242, 254, 0.15) 0%, rgba(13, 240, 164, 0.15) 100%);
+  border: 1px solid rgba(0, 242, 254, 0.45);
+  color: #00f2fe;
+  font-weight: 700;
+  box-shadow: 0 0 14px rgba(0, 242, 254, 0.18);
+  transition: all 0.2s var(--ease);
+}
+.btn--neon:hover {
+  background: linear-gradient(135deg, rgba(0, 242, 254, 0.25) 0%, rgba(13, 240, 164, 0.25) 100%);
+  border-color: #00f2fe;
+  box-shadow: 0 0 20px rgba(0, 242, 254, 0.35);
+  color: #fff;
+}
+.btn--neon:active {
+  transform: scale(0.96);
+}
+
+/* ---------------- Selector de sonidos en Alertas ---------------- */
+.sound-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sound-chosen-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: rgba(16, 22, 34, 0.85);
+  border: 1px solid rgba(0, 242, 254, 0.22);
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+.sound-chosen-pill:hover, .sound-chosen-pill:focus-visible {
+  border-color: #00f2fe;
+  box-shadow: 0 0 12px rgba(0, 242, 254, 0.25);
+  outline: none;
+}
+.sound-pill-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(0, 242, 254, 0.12);
+  color: #00f2fe;
+  flex-shrink: 0;
+}
+.sound-pill-icon svg { width: 14px; height: 14px; }
+.sound-pill-name {
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sound-play-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 242, 254, 0.25);
+  background: rgba(0, 242, 254, 0.08);
+  color: #00f2fe;
+  flex-shrink: 0;
+  transition: all 0.2s var(--ease);
+}
+.sound-play-btn:hover {
+  background: rgba(0, 242, 254, 0.18);
+  border-color: #00f2fe;
+  box-shadow: 0 0 12px rgba(0, 242, 254, 0.3);
+}
+
+/* ---------------- Modal Sheet Estilo TikOps / MyInstants ---------------- */
+.modal-sheet--sounds {
+  max-width: 540px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #101622 0%, #0a0e16 100%) !important;
+  border: 1px solid rgba(0, 242, 254, 0.22) !important;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(0, 242, 254, 0.12) !important;
+}
+
+.sound-modal-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin: 10px 0 12px;
+  background: rgba(19, 26, 40, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+}
+
+.sound-tab-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+.sound-tab-btn svg { width: 15px; height: 15px; }
+
+.sound-tab-btn.is-active {
+  background: rgba(0, 242, 254, 0.14);
+  color: #ffffff;
+  border-color: rgba(0, 242, 254, 0.4);
+  box-shadow: 0 0 12px rgba(0, 242, 254, 0.22);
+}
+.sound-tab-btn.is-active svg { color: #00f2fe; }
+
+.sound-tab-view {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.sound-tab-view.is-active {
+  display: flex;
+}
+
+/* ---------------- Buscador de sonidos ---------------- */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.search-ic {
+  position: absolute;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 38px 0 42px;
+  border-radius: 14px;
+  background: #141c2a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-family: var(--font-body);
+  font-size: 14px;
+  transition: all 0.2s var(--ease);
+}
+.search-input:focus {
+  outline: none;
+  border-color: #00f2fe;
+  box-shadow: 0 0 16px rgba(0, 242, 254, 0.28);
+  background: #172132;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.search-clear-btn svg { width: 12px; height: 12px; }
+
+/* ---------------- Chips de categorías ---------------- */
+.sound-quick-tags {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  scrollbar-width: none;
+}
+.sound-quick-tags::-webkit-scrollbar { display: none; }
+
+.sound-tag-chip {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(20, 28, 42, 0.7);
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+.sound-tag-chip.is-active, .sound-tag-chip:hover {
+  background: rgba(0, 242, 254, 0.12);
+  color: #00f2fe;
+  border-color: rgba(0, 242, 254, 0.35);
+}
+
+.section-label-sub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  text-transform: uppercase;
+  margin: 6px 0 8px;
+}
+
+/* ---------------- Lista de sonidos (idéntica a captura TikOps) ---------------- */
+.sounds-list {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 48vh;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sound-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(18, 25, 38, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  transition: all 0.18s var(--ease);
+}
+.sound-item:hover {
+  background: rgba(23, 33, 50, 0.85);
+  border-color: rgba(0, 242, 254, 0.2);
+}
+
+/* Botón circular de play estilo TikOps */
+.sound-item-play {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 242, 254, 0.3);
+  background: rgba(0, 242, 254, 0.1);
+  color: #00f2fe;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+.sound-item-play svg { width: 16px; height: 16px; margin-left: 2px; }
+.sound-item-play:hover {
+  background: rgba(0, 242, 254, 0.22);
+  border-color: #00f2fe;
+  transform: scale(1.05);
+}
+.sound-item-play:active {
+  transform: scale(0.92);
+}
+.sound-item-play.is-playing {
+  background: #00f2fe;
+  color: #000;
+  box-shadow: 0 0 16px #00f2fe;
+  animation: pulse-ring 1.4s infinite;
+}
+.sound-item-play.is-playing svg { margin-left: 0; }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(0, 242, 254, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0); }
+}
+
+.sound-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sound-item-name {
+  color: #f1f5f9;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sound-item-tag {
+  color: #64748b;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+/* Botón + Usar estilo TikOps */
+.btn--sound-use {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 242, 254, 0.4);
+  background: rgba(0, 242, 254, 0.1);
+  color: #00f2fe;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s var(--ease);
+}
+.btn--sound-use:hover {
+  background: #00f2fe;
+  color: #050b14;
+  box-shadow: 0 0 14px rgba(0, 242, 254, 0.4);
+}
+.btn--sound-use:active {
+  transform: scale(0.93);
+}
+
+.sounds-loading, .sounds-empty {
+  text-align: center;
+  padding: 30px 16px;
+  color: #64748b;
+  font-size: 13px;
+}
