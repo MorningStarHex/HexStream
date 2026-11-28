@@ -128,7 +128,7 @@ body::after {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 0 12px;
+  padding: max(16px, env(safe-area-inset-top, 16px)) 0 12px;
   background: linear-gradient(180deg, rgba(6, 5, 13, 0.94) 0%, rgba(6, 5, 13, 0.72) 70%, transparent 100%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
