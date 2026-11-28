@@ -1,6 +1,6 @@
 {
   "name": "hexstream",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,5 +22,6 @@
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "^5.7.3",
     "vite": "^6.3.5"
-  }
+  },
+  "author": "MorningStar \u2605 <duglasalexanderalaniz@gmail.com>"
 }

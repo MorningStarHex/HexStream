@@ -126,25 +126,36 @@
         </button>
       </article>
 
-      <div class="section-label">Instalar y datos</div>
+      <div class="section-label">Acerca de y Aplicación</div>
       <article class="card">
-        <button class="btn btn--block" type="button" id="btn-install">
-          <svg class="ic"><use href="#i-download" /></svg> Instalar HexStream en Android
-        </button>
-        <p class="card-sub mt-12" style="margin-bottom:0" id="install-hint">
-          Abre el menú de Chrome ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio».
-        </p>
+        <div id="install-card-content">
+          <button class="btn btn--block" type="button" id="btn-install">
+            <svg class="ic"><use href="#i-download" /></svg> Instalar como app web (PWA)
+          </button>
+          <p class="card-sub mt-12" style="margin-bottom:0" id="install-hint">
+            Abre el menú de Chrome ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio».
+          </p>
+        </div>
+        <div id="native-app-badge" style="display:none;padding:12px 14px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.25);color:#4ade80;font-size:13px;font-weight:600;align-items:center;gap:8px">
+          <svg class="ic" style="stroke:#4ade80"><use href="#i-check" /></svg>
+          <span>Aplicación nativa de Android instalada (APK v1.2)</span>
+        </div>
         <div class="divider"></div>
-        <div class="kv"><span>Versión</span><b>1.0.0</b></div>
+        <div class="kv"><span>Desarrollador</span><b>MorningStar ★</b></div>
+        <div class="kv"><span>Versión</span><b>1.2.0</b></div>
+        <div class="kv"><span>Segundo plano</span><b>Notificación y servicio persistente</b></div>
         <div class="kv"><span>Almacenamiento</span><b>Solo en este dispositivo</b></div>
         <div class="kv"><span>Voces detectadas</span><b id="voices-count">—</b></div>
-        <button class="btn btn--block btn--ghost mt-12" type="button" id="btn-reset">
+        <button class="btn btn--block btn--ghost mt-12" type="button" id="btn-open-legal">
+          <svg class="ic"><use href="#i-shield" /></svg> Términos y Política de Privacidad
+        </button>
+        <button class="btn btn--block btn--ghost mt-8" type="button" id="btn-reset">
           <svg class="ic"><use href="#i-trash" /></svg> Restablecer todos los ajustes
         </button>
       </article>
 
       <p class="card-sub" style="text-align:center;margin:18px 0 4px">
-        HexStream no está afiliado a TikTok. Úsalo respetando las normas de la plataforma.
+        HexStream es una herramienta independiente desarrollada por <b>MorningStar ★</b>. No está afiliada a TikTok ni ByteDance.
       </p>
     </div>
   </div>
@@ -265,6 +276,62 @@
         </article>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ══════════ MODAL: POLÍTICA Y TÉRMINOS ══════════ -->
+  <div class="modal" id="modal-legal" hidden role="dialog" aria-modal="true" aria-labelledby="legal-title">
+    <div class="modal-sheet" style="max-height:85vh;overflow-y:auto">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="legal-title"><svg class="ic" style="color:var(--neon)"><use href="#i-shield" /></svg> Términos y Privacidad</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">
+          <svg class="ic"><use href="#i-x" /></svg>
+        </button>
+      </div>
+
+      <article class="card mt-12">
+        <h3 class="card-title" style="color:#fff">1. Desarrollador y Contacto</h3>
+        <p class="card-sub mt-8">
+          <strong>HexStream</strong> es desarrollada y operada por <strong>MorningStar ★</strong> (Douglas Alexander Briceño Alaniz).
+          <br>Contacto oficial: <strong>duglasalexanderalaniz@gmail.com</strong>
+        </p>
+      </article>
+
+      <article class="card mt-12" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25)">
+        <h3 class="card-title" style="color:#f87171">2. Cláusula de Independencia</h3>
+        <p class="card-sub mt-8" style="color:#fca5a5">
+          HexStream es un software independiente desarrollado por terceros. HexStream no está afiliado, asociado, autorizado, respaldado, patrocinado ni de ninguna manera conectado oficialmente con TikTok, ByteDance Ltd., ni ninguna de sus subsidiarias.
+        </p>
+      </article>
+
+      <article class="card mt-12">
+        <h3 class="card-title" style="color:#fff">3. Privacidad y Datos (Google Play)</h3>
+        <ul class="card-sub mt-8" style="padding-left:18px;margin:0;line-height:1.6">
+          <li><strong>Sin contraseñas:</strong> No solicitamos ni almacenamos credenciales de inicio de sesión de TikTok.</li>
+          <li><strong>Datos públicos:</strong> Solo se utiliza el @usuario público del creador para recibir eventos públicos en vivo (comentarios, me gusta y regalos).</li>
+          <li><strong>Procesamiento en el teléfono:</strong> La voz y los efectos se generan localmente en tu propio dispositivo.</li>
+          <li><strong>Sin venta de datos:</strong> No comercializamos ni transferimos información a terceros ni agencias de publicidad.</li>
+        </ul>
+      </article>
+
+      <article class="card mt-12">
+        <h3 class="card-title" style="color:#fff">4. Permisos de Segundo Plano</h3>
+        <p class="card-sub mt-8">
+          La app solicita permisos de <strong>Servicio en Primer Plano</strong> y <strong>Notificaciones</strong> para mantener activa la lectura de comentarios y alertas sonoras mientras minimizas HexStream para jugar o usar TikTok. Puedes desconectar el servicio en cualquier momento desde la barra de notificaciones.
+        </p>
+      </article>
+
+      <article class="card mt-12">
+        <h3 class="card-title" style="color:#fff">5. Términos de Servicio</h3>
+        <p class="card-sub mt-8">
+          El usuario es responsable del contenido emitido durante sus directos y se compromete a respetar las Normas de la Comunidad de la plataforma. La app se proporciona «tal cual» con fines de entretenimiento y asistencia al creador.
+        </p>
+      </article>
+
+      <button class="btn btn--block btn--neon mt-16" type="button" data-close-modal>
+        Entendido
+      </button>
     </div>
   </div>
 

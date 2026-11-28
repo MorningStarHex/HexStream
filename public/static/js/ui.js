@@ -1537,6 +1537,33 @@ function bindSoundModal() {
     loadMyInstantsTab("");
   });
 
+  // Modal de Términos y Privacidad
+  $('#btn-open-legal')?.addEventListener('click', () => openModal('modal-legal'));
+
+  // Detección de aplicación nativa Android (APK)
+  const isNative = window.Capacitor?.isNativePlatform?.() || !!window.Capacitor?.Plugins?.HexstreamLive;
+  if (isNative) {
+    const badge = $('#native-app-badge');
+    if (badge) badge.style.display = 'flex';
+    const installCard = $('#install-card-content');
+    if (installCard) installCard.style.display = 'none';
+  }
+
+  // Escuchar botón Desconectar desde la barra de notificaciones
+  if (window.Capacitor?.Plugins?.HexstreamLive) {
+    window.Capacitor.Plugins.HexstreamLive.addListener('liveDisconnectRequested', () => {
+      disconnect();
+      toast('Live desconectado desde la barra de notificaciones.', 'info');
+    });
+    try {
+      window.Capacitor.Plugins.HexstreamLive.checkPermissions?.().then((res) => {
+        if (res?.notifications !== 'granted') {
+          window.Capacitor.Plugins.HexstreamLive.requestPermissions?.();
+        }
+      });
+    } catch (e) {}
+  }
+
   $("#btn-save-uploaded-sound")?.addEventListener("click", () => {
     const fileInput = $("#upload-sound-file");
     const nameInput = $("#upload-sound-name");

@@ -1,3 +1,20 @@
+
+function startNativeLive(room) {
+  try {
+    if (window.Capacitor?.Plugins?.HexstreamLive) {
+      window.Capacitor.Plugins.HexstreamLive.startLiveService({ username: room });
+    }
+  } catch (e) {}
+}
+
+function stopNativeLive() {
+  try {
+    if (window.Capacitor?.Plugins?.HexstreamLive) {
+      window.Capacitor.Plugins.HexstreamLive.stopLiveService();
+    }
+  } catch (e) {}
+}
+
 /* ============================================================
    HexStream · connector.js
    Fuentes de eventos:
@@ -208,6 +225,7 @@ export function connectBridge(baseUrl, room) {
     store.runtime.bridge.ping = Date.now();
     store.emit('bridge', store.runtime.bridge);
     setConn('live', `@${connector.room}`);
+    startNativeLive(connector.room);
     startHeartbeat();
   });
 
@@ -227,6 +245,7 @@ export function connectBridge(baseUrl, room) {
       if (data.viewers !== undefined) ingest({ type: 'viewers', count: data.viewers });
       if (data.title) store.emit('stream:title', data.title);
       setConn('live', `@${connector.room}`);
+    startNativeLive(connector.room);
       return;
     }
     if (data.type === 'pong' || data.type === 'ping') return;
@@ -350,6 +369,8 @@ export function connectDemo(room = 'demo_hex') {
    ============================================================ */
 
 export function disconnect({ silent = false } = {}) {
+  stopNativeLive();
+  stopNativeLive();
   connector.manualClose = true;
   connector.mode = null;
   clearTimeout(connector.retryTimer);
