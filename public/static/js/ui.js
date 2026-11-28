@@ -380,12 +380,22 @@ function showAlertCard(kind, display) {
    Voz
    ============================================================ */
 
+function formatVoiceLabel(voice) {
+  const lang = String(voice?.lang || '').replace('_', '-');
+  const [language, region] = lang.split('-');
+  const languages = { es: 'Español', en: 'Inglés', fr: 'Francés', de: 'Alemán', it: 'Italiano', pt: 'Portugués', ja: 'Japonés', ko: 'Coreano', zh: 'Chino', ru: 'Ruso' };
+  const regions = { ES: 'España', MX: 'México', US: 'Estados Unidos', GB: 'Reino Unido', UK: 'Reino Unido', AR: 'Argentina', CO: 'Colombia', CL: 'Chile', PE: 'Perú', BR: 'Brasil', CA: 'Canadá', AU: 'Australia', DE: 'Alemania', FR: 'Francia', IT: 'Italia' };
+  const readable = `${languages[language?.toLowerCase()] || language || 'Idioma'}${region ? ` — ${regions[region.toUpperCase()] || region.toUpperCase()}` : ''}`;
+  return `${readable} · ${voice?.name || 'Voz del sistema'}`;
+}
+
 function syncVoiceUI() {
   const info = tts.describeVoice();
   const nameEl = $('#voice-name');
   const langEl = $('#voice-lang');
-  if (nameEl) nameEl.textContent = info.name;
-  if (langEl) langEl.textContent = info.lang;
+  const selectedVoice = tts.pickVoice();
+  if (nameEl) nameEl.textContent = selectedVoice ? formatVoiceLabel(selectedVoice).split(' · ')[0] : info.name;
+  if (langEl) langEl.textContent = selectedVoice ? `${selectedVoice.name} · voz del dispositivo` : info.lang;
 
   const sel = $('#voice-select');
   if (sel) {
@@ -395,7 +405,7 @@ function syncVoiceUI() {
       sel.innerHTML = '<option value="">Sin voces disponibles</option>';
     } else {
       sel.innerHTML = list
-        .map((v) => `<option value="${escapeHTML(v.voiceURI)}"${v.voiceURI === current ? ' selected' : ''}>${escapeHTML(v.name)} · ${escapeHTML(v.lang)}</option>`)
+        .map((v) => `<option value="${escapeHTML(v.voiceURI)}"${v.voiceURI === current ? ' selected' : ''}>${escapeHTML(formatVoiceLabel(v))}</option>`)
         .join('');
       if (!current) sel.selectedIndex = 0;
     }
@@ -415,6 +425,8 @@ function syncVoiceUI() {
 
   const ttsToggle = $('#tts-toggle');
   if (ttsToggle) ttsToggle.setAttribute('aria-checked', String(store.settings.tts.enabled));
+  const audience = $('#tts-audience');
+  if (audience) audience.value = store.settings.tts.audience || 'all';
 
   // Estado del sistema
   const checkTts = $('#check-tts');
@@ -788,6 +800,11 @@ export function bindUI() {
   $('#voice-select')?.addEventListener('change', (e) => {
     setPath('tts.voiceURI', e.target.value);
     syncVoiceUI();
+  });
+
+  $('#tts-audience')?.addEventListener('change', (e) => {
+    setPath('tts.audience', e.target.value);
+    toast(`TTS configurado: ${e.target.options[e.target.selectedIndex]?.text || 'Todos los comentarios'}.`, 'ok', 2200);
   });
 
   $('#btn-voice-preview')?.addEventListener('click', () => {

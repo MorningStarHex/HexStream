@@ -310,6 +310,12 @@ export const SOUNDS = {
   pop: { label: 'Pop doble' },
   follow: { label: 'Burbuja cálida' },
   coin: { label: 'Moneda retro' },
+  laser: { label: 'Láser neón' },
+  airhorn: { label: 'Airhorn de Live' },
+  applause: { label: 'Aplausos digitales' },
+  magic: { label: 'Magia brillante' },
+  drumroll: { label: 'Redoble de tensión' },
+  notification: { label: 'Notificación futurista' },
   none: { label: 'Sin sonido' },
 };
 
@@ -361,6 +367,36 @@ export function playSound(name) {
     case 'coin':
       SoundBank.tone({ freq: 987.77, type: 'square', dur: 0.08, gain: 0.09 });
       SoundBank.tone({ freq: 1318.5, type: 'square', start: 0.08, dur: 0.3, gain: 0.08 });
+      break;
+
+    case 'laser':
+      SoundBank.tone({ freq: 1800, type: 'sawtooth', dur: 0.42, gain: 0.12, glideTo: 180 });
+      SoundBank.tone({ freq: 2600, type: 'sine', start: 0.05, dur: 0.18, gain: 0.08, glideTo: 700 });
+      break;
+
+    case 'airhorn':
+      SoundBank.tone({ freq: 180, type: 'sawtooth', dur: 0.46, gain: 0.19, filter: { type: 'lowpass', frequency: 1100 } });
+      SoundBank.tone({ freq: 240, type: 'sawtooth', start: 0.03, dur: 0.42, gain: 0.12, filter: { type: 'lowpass', frequency: 1500 } });
+      break;
+
+    case 'applause':
+      SoundBank.noise({ dur: 0.7, gain: 0.16, type: 'bandpass', freq: 1700, q: 0.5, sweep: 3200 });
+      [523.25, 659.25, 783.99].forEach((f, i) => SoundBank.tone({ freq: f, type: 'triangle', start: i * 0.12, dur: 0.22, gain: 0.1 }));
+      break;
+
+    case 'magic':
+      [783.99, 987.77, 1174.66, 1568].forEach((f, i) => SoundBank.tone({ freq: f, type: 'sine', start: i * 0.1, dur: 0.35, gain: 0.12 }));
+      SoundBank.noise({ start: 0.18, dur: 0.42, gain: 0.04, type: 'highpass', freq: 3000, sweep: 7000 });
+      break;
+
+    case 'drumroll':
+      for (let i = 0; i < 8; i += 1) SoundBank.noise({ start: i * 0.055, dur: 0.08, gain: 0.09 + i * 0.006, type: 'lowpass', freq: 900 + i * 90 });
+      SoundBank.tone({ freq: 110, type: 'sine', start: 0.48, dur: 0.34, gain: 0.2, glideTo: 70 });
+      break;
+
+    case 'notification':
+      SoundBank.tone({ freq: 660, type: 'sine', dur: 0.12, gain: 0.18 });
+      SoundBank.tone({ freq: 990, type: 'sine', start: 0.13, dur: 0.2, gain: 0.14 });
       break;
 
     default:

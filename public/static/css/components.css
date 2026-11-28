@@ -1086,3 +1086,16 @@ body.eco .btn-neon::after { display: none; }
 .hero .live-badge { display: none; }
 
 .hero-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+/* ---------------- Voice controls ---------------- */
+.voice-hint { display:flex; align-items:center; gap:6px; margin-top:7px; color:#8f86b2; font-size:11px; }
+.voice-hint .ic { width:13px; height:13px; color:#d879ff; }
+.audience-card { padding:12px; border:1px solid rgba(192,132,252,.22); border-radius:14px; background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(236,72,153,.06)); box-shadow:0 0 24px rgba(124,58,237,.08); }
+.audience-head { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+.audience-head b,.audience-head small { display:block; }
+.audience-head b { color:#f4eaff; font-size:12px; }
+.audience-head small { color:#9289b0; font-size:11px; margin-top:3px; }
+.audience-icon { display:grid; place-items:center; width:32px; height:32px; border-radius:10px; color:#f0abfc; background:linear-gradient(135deg,rgba(168,85,247,.35),rgba(236,72,153,.25)); }
+.audience-icon .ic { width:17px; height:17px; }
+#voice-select, #tts-audience { border-color:rgba(192,132,252,.34); background:linear-gradient(120deg,rgba(17,12,37,.98),rgba(31,17,52,.98)); color:#f5eaff; }
+#voice-select:focus, #tts-audience:focus { border-color:#d879ff; box-shadow:0 0 0 3px rgba(216,121,255,.13),0 0 22px rgba(56,189,248,.12); }

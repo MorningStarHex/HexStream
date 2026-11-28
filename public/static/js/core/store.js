@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   tts: {
     enabled: true,
     voiceURI: '',
+    audience: 'all',
     volume: 0.9,
     pitch: 1,
     rate: 1,
@@ -99,6 +100,7 @@ function hydrate(saved) {
   merged.tts.volume = clamp(Number(merged.tts.volume), 0, 1, 0.9);
   merged.tts.pitch = clamp(Number(merged.tts.pitch), 0.5, 1.8, 1);
   merged.tts.rate = clamp(Number(merged.tts.rate), 0.6, 1.9, 1);
+  if (!['all', 'followers', 'subscribers', 'moderators'].includes(merged.tts.audience)) merged.tts.audience = 'all';
   const ranges = Array.isArray(merged.alerts.gift.ranges) ? merged.alerts.gift.ranges : base.alerts.gift.ranges;
   merged.alerts.gift.ranges = ranges.map((r, i) => ({ id: r.id || `r${i + 1}`, min: Math.max(0, Number(r.min) || 0), max: r.max === null || r.max === '' || r.max === undefined ? null : Math.max(0, Number(r.max) || 0), sound: r.sound || 'coin', label: r.label || `Rango ${i + 1}` })).slice(0, 20);
 

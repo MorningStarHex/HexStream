@@ -268,6 +268,10 @@ function wireEvents(session, connection) {
       nickname: data.nickname || null,
       text: data.comment || '',
       avatarUrl: data.profilePictureUrl || null,
+      isFollower: data.isFollower === true || data.followRole === 1,
+      followRole: data.followRole ?? null,
+      isSubscriber: data.isSubscriber === true || data.isSubscriber === 1,
+      isModerator: data.isModerator === true || data.isModerator === 1,
       ts: Date.now(),
     });
   });

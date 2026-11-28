@@ -152,6 +152,17 @@
           <div class="mt-12">
             <label class="card-sub" for="voice-select" style="display:block;margin-bottom:6px;font-weight:600">Voz del sistema</label>
             <select class="input" id="voice-select" aria-label="Seleccionar voz del dispositivo"></select>
+            <small class="voice-hint"><svg class="ic"><use href="#i-sparkles" /></svg> Las voces se muestran con idioma y país para elegirlas fácilmente.</small>
+          </div>
+
+          <div class="mt-12 audience-card">
+            <div class="audience-head"><span class="audience-icon"><svg class="ic"><use href="#i-user-plus" /></svg></span><div><b>¿Quién puede activar el TTS?</b><small>Controla qué mensajes llegan a tu voz.</small></div></div>
+            <select class="input" id="tts-audience" aria-label="Quién puede activar el TTS">
+              <option value="all">Todos los comentarios</option>
+              <option value="followers">Solo seguidores</option>
+              <option value="subscribers">Solo suscriptores</option>
+              <option value="moderators">Solo moderadores</option>
+            </select>
           </div>
 
           <div class="mt-12">

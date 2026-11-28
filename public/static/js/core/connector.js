@@ -112,6 +112,12 @@ export function ingest(event) {
         user: event.user || 'anónimo',
         text: event.text || '',
         avatarUrl: event.avatarUrl || null,
+        extra: {
+          isFollower: event.isFollower === true,
+          followRole: event.followRole,
+          isSubscriber: event.isSubscriber === true || event.isSubscriber === 1,
+          isModerator: event.isModerator === true || event.isModerator === 1,
+        },
       });
       break;
     case 'gift':

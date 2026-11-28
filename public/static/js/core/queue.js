@@ -99,6 +99,15 @@ export function filterComment(rawText, user) {
   return { ok: true, text: spoken, reason: 'ok' };
 }
 
+function audienceAllowed(extra = {}) {
+  const audience = store.settings.tts.audience || 'all';
+  if (audience === 'all') return true;
+  if (audience === 'followers') return extra.isFollower === true || extra.followRole === 1;
+  if (audience === 'subscribers') return extra.isSubscriber === true || extra.isSubscriber === 1;
+  if (audience === 'moderators') return extra.isModerator === true || extra.isModerator === 1;
+  return true;
+}
+
 /* ---------------- API de la cola ---------------- */
 
 function trimQueue() {
@@ -118,6 +127,7 @@ function push(item) {
 
 export function addComment({ user, text, avatarUrl = null, extra = {} }) {
   const verdict = filterComment(text, user);
+  const allowed = audienceAllowed(extra);
   const display = store.settings.filters.collapseEmoji ? collapseEmojiRuns(text) : String(text || '').trim();
   const base = {
     id: `c${++seq}`,
@@ -131,8 +141,8 @@ export function addComment({ user, text, avatarUrl = null, extra = {} }) {
     // Lo que se lee en voz alta
     spoken: verdict.text,
     norm: String(verdict.text || '').toLowerCase(),
-    status: verdict.ok ? 'queued' : 'skipped',
-    reason: verdict.reason,
+    status: verdict.ok && allowed ? 'queued' : 'skipped',
+    reason: !allowed ? 'audiencia' : verdict.reason,
     at: Date.now(),
     extra,
   };
