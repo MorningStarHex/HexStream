@@ -1,0 +1,20 @@
+{
+  "name": "hexstream-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Puente local que expone los eventos de un TikTok Live por WebSocket para la app HexStream.",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "start:demo": "node server.mjs --demo",
+    "start:port": "node server.mjs --port 8787"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "^2.5.0",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

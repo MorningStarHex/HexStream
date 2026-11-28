@@ -1,0 +1,197 @@
+    </main>
+  </div>
+
+  <!-- ══════════ FLOATING CONTROLS ══════════ -->
+  <div class="float-stack" id="float-stack">
+    <button class="fab-mini" type="button" id="fab-skip" aria-label="Saltar mensaje" title="Saltar mensaje" hidden>
+      <svg class="ic"><use href="#i-chevron" style="transform:rotate(-90deg)" /></svg>
+    </button>
+    <button class="fab" type="button" id="fab-pause" aria-label="Pausar la voz" title="Pausa rápida">
+      <span class="fab-ring" aria-hidden="true"></span>
+      <svg class="ic" id="fab-icon"><use href="#i-pause" /></svg>
+    </button>
+  </div>
+
+  <!-- ══════════ BOTTOM DOCK ══════════ -->
+  <nav class="dock" aria-label="Navegación principal">
+    <button type="button" class="is-active" data-goto="panel" aria-label="Panel">
+      <svg class="ic"><use href="#i-zap" /></svg>
+      <span>Panel</span>
+    </button>
+    <button type="button" data-goto="voice" aria-label="Voz">
+      <svg class="ic"><use href="#i-mic" /></svg>
+      <span>Voz</span>
+    </button>
+    <button type="button" data-goto="alerts" aria-label="Alertas">
+      <svg class="ic"><use href="#i-bell" /></svg>
+      <span>Alertas</span>
+    </button>
+    <button type="button" data-goto="queue" aria-label="Cola">
+      <svg class="ic"><use href="#i-list" /></svg>
+      <span>Cola</span>
+      <span class="dock-badge" id="dock-badge"></span>
+    </button>
+  </nav>
+
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- ══════════ SETTINGS SHEET ══════════ -->
+  <div class="modal" id="modal-settings" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="settings-title">Ajustes</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">
+          <svg class="ic"><use href="#i-x" /></svg>
+        </button>
+      </div>
+
+      <div class="section-label" style="margin-top:8px">Conexión TikTok</div>
+      <article class="card">
+        <div class="banner" style="margin-bottom:12px">
+          <svg class="ic"><use href="#i-shield" /></svg>
+          <div><b>Sin iniciar sesión.</b> HexStream se conecta al Live con tu @usuario público, a través del puente local incluido en el proyecto.</div>
+        </div>
+
+        <label class="card-sub" for="bridge-input" style="display:block;margin-bottom:6px;font-weight:600">Dirección del puente</label>
+        <div class="row">
+          <input class="input" id="bridge-input" type="url" placeholder="ws://192.168.1.40:8787" autocomplete="off" spellcheck="false" />
+          <button class="icon-btn" type="button" id="btn-bridge-test" aria-label="Probar puente" title="Probar puente">
+            <svg class="ic"><use href="#i-wifi" /></svg>
+          </button>
+        </div>
+        <p class="card-sub mt-12" style="margin-bottom:0">
+          Ejecuta <b style="color:#d8b4fe">node bridge/server.mjs</b> en tu PC o en el móvil y escribe aquí su dirección.
+          Si usas <b style="color:#d8b4fe">wss://</b> con certificado válido también funciona desde cualquier red.
+        </p>
+        <div class="kv mt-12"><span>Estado del puente</span><b id="bridge-status">Sin probar</b></div>
+        <div class="kv"><span>Eventos recibidos</span><b id="bridge-events">0</b></div>
+        <div class="kv"><span>Último latido</span><b id="bridge-ping">—</b></div>
+      </article>
+
+      <div class="section-label">Segundo plano y rendimiento</div>
+      <article class="card">
+        <div class="setting-row">
+          <div class="setting-copy">
+            <b>Mantener pantalla activa</b>
+            <small>Evita que el móvil apague la pantalla mientras estás conectado.</small>
+          </div>
+          <button class="switch" id="wake-toggle" type="button" role="switch" aria-checked="false" aria-label="Mantener pantalla activa"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-copy">
+            <b>Modo ahorro</b>
+            <small>Menos animaciones y menos repintados para no cargar los juegos.</small>
+          </div>
+          <button class="switch" id="eco-toggle" type="button" role="switch" aria-checked="false" aria-label="Modo ahorro"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-copy">
+            <b>Vibrar en avisos</b>
+            <small>Un pulso corto por regalo, compartido o seguidor.</small>
+          </div>
+          <button class="switch" id="haptic-toggle" type="button" role="switch" aria-checked="true" aria-label="Vibrar en avisos"></button>
+        </div>
+        <div class="banner" data-kind="info" style="margin-top:12px">
+          <svg class="ic"><use href="#i-info" /></svg>
+          <div>En Android, Chrome silencia el TTS si la pestaña queda en segundo plano. Para emitir sin cortes usa la <b>ventana flotante</b> (ver Ajustes → Instalar) o mantén HexStream visible sobre el juego.</div>
+        </div>
+        <button class="btn btn--block mt-12" type="button" id="btn-floating">
+          <svg class="ic"><use href="#i-monitor" /></svg> Cómo usar en ventana flotante
+        </button>
+      </article>
+
+      <div class="section-label">Demo</div>
+      <article class="card">
+        <div class="setting-row">
+          <div class="setting-copy">
+            <b>Ritmo de la demo</b>
+            <small>Velocidad con la que se generan eventos falsos.</small>
+          </div>
+          <select class="input" id="demo-speed" style="width:120px">
+            <option value="slow">Lento</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Rápido</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div class="setting-copy">
+            <b>Generar alertas en demo</b>
+            <small>Incluye regalos, compartidos y seguidores.</small>
+          </div>
+          <button class="switch" id="demo-alerts-toggle" type="button" role="switch" aria-checked="true" aria-label="Generar alertas en demo"></button>
+        </div>
+        <button class="btn btn--block mt-12" type="button" id="btn-demo-start">
+          <svg class="ic"><use href="#i-sparkles" /></svg> Iniciar sesión de prueba
+        </button>
+      </article>
+
+      <div class="section-label">Instalar y datos</div>
+      <article class="card">
+        <button class="btn btn--block" type="button" id="btn-install">
+          <svg class="ic"><use href="#i-download" /></svg> Instalar HexStream en Android
+        </button>
+        <p class="card-sub mt-12" style="margin-bottom:0" id="install-hint">
+          Abre el menú de Chrome ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio».
+        </p>
+        <div class="divider"></div>
+        <div class="kv"><span>Versión</span><b>1.0.0</b></div>
+        <div class="kv"><span>Almacenamiento</span><b>Solo en este dispositivo</b></div>
+        <div class="kv"><span>Voces detectadas</span><b id="voices-count">—</b></div>
+        <button class="btn btn--block btn--ghost mt-12" type="button" id="btn-reset">
+          <svg class="ic"><use href="#i-trash" /></svg> Restablecer todos los ajustes
+        </button>
+      </article>
+
+      <p class="card-sub" style="text-align:center;margin:18px 0 4px">
+        HexStream no está afiliado a TikTok. Úsalo respetando las normas de la plataforma.
+      </p>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-head">
+        <h2 id="help-title">Ventana flotante en Android</h2>
+        <button class="icon-btn" type="button" data-close-modal aria-label="Cerrar">
+          <svg class="ic"><use href="#i-x" /></svg>
+        </button>
+      </div>
+
+      <div class="stack-12" style="margin-top:6px">
+        <p class="card-sub" style="margin:0">Para que la voz del chat siga sonando mientras juegas o haces directo, necesitas que HexStream quede por encima del juego.</p>
+
+        <article class="card">
+          <h3 class="card-title" style="font-size:13.5px">1 · Instala como aplicación</h3>
+          <p class="card-sub mt-12" style="margin-bottom:0">Chrome ⋮ → <b style="color:#e9d5ff">Instalar aplicación</b>. Quedará en tu cajón de apps como una app normal, sin barra del navegador.</p>
+        </article>
+
+        <article class="card">
+          <h3 class="card-title" style="font-size:13.5px">2 · Activa la ventana flotante</h3>
+          <p class="card-sub mt-12" style="margin-bottom:0">En la app instalada, abre el menú ⋮ y elige <b style="color:#e9d5ff">Abrir en ventana flotante</b> (o usa el modo multiventana de tu marca: Samsung «Vista dividida», Xiaomi «Ventanas flotantes», Oppo/vivo «Ventana flotante»).</p>
+        </article>
+
+        <article class="card">
+          <h3 class="card-title" style="font-size:13.5px">3 · Ajusta el tamaño</h3>
+          <p class="card-sub mt-12" style="margin-bottom:0">Reduce la ventana a una franja pequeña sobre el juego. La cola y el botón de pausa siguen accesibles; el consumo es mínimo porque la app no dibuja vídeo.</p>
+        </article>
+
+        <div class="banner" data-kind="info">
+          <svg class="ic"><use href="#i-info" /></svg>
+          <div>Si tu capa no permite ventanas flotantes, mantén HexStream en una segunda ventana en vista dividida y bloquea la pantalla en horizontal.</div>
+        </div>
+
+        <button class="btn btn--block" type="button" data-close-modal>
+          <svg class="ic"><use href="#i-check" /></svg> Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ ALERT OVERLAY ══════════ -->
+  <div class="alert-layer" id="alert-layer" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

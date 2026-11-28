@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="hsStroke" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="0.42" stop-color="#C026D3"/>
+      <stop offset="0.72" stop-color="#FF2E9A"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="hsBolt" x1="96" y1="52" x2="168" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E9F9FF"/>
+      <stop offset="0.35" stop-color="#A5F3FC"/>
+      <stop offset="0.68" stop-color="#C084FC"/>
+      <stop offset="1" stop-color="#FF5CB8"/>
+    </linearGradient>
+    <filter id="hsGlow" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="hsSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- hexagon shell -->
+  <path d="M128 26 L212 74 V182 L128 230 L44 182 V74 Z"
+        stroke="url(#hsStroke)" stroke-width="11" stroke-linejoin="round"
+        fill="rgba(139,92,246,0.06)" filter="url(#hsGlow)"/>
+  <path d="M128 45 L196 84 V172 L128 211 L60 172 V84 Z"
+        stroke="url(#hsStroke)" stroke-width="1.6" stroke-linejoin="round"
+        stroke-opacity="0.55"/>
+
+  <!-- lightning bolt -->
+  <path d="M143.5 58 L92 141 H124 L112 198 L167 110 H133 Z"
+        fill="url(#hsBolt)" filter="url(#hsSoft)"/>
+  <path d="M143.5 58 L92 141 H124 L112 198 L167 110 H133 Z"
+        stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.4" stroke-linejoin="round"/>
+
+  <!-- corner sparks -->
+  <circle cx="128" cy="26" r="4" fill="#C4B5FD"/>
+  <circle cx="44" cy="182" r="3" fill="#FF5CB8"/>
+  <circle cx="212" cy="74" r="3" fill="#67E8F9"/>
+</svg>

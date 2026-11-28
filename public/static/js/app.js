@@ -1,0 +1,68 @@
+/* ============================================================
+   HexStream · app.js
+   Arranque: estado, TTS, UI, service worker
+   ============================================================ */
+
+import { store } from './core/store.js';
+import { tts, unlockAudio } from './core/audio.js';
+import { bindUI, syncAll, goto, startUptimeTicker, toast } from './ui.js';
+
+function boot() {
+  store.load();
+  tts.init();
+
+  // Pintar estado inicial antes de enlazar (evita parpadeos)
+  syncAll();
+  bindUI();
+  syncAll();
+  startUptimeTicker();
+
+  // Vista desde la URL (?view=queue)
+  const params = new URLSearchParams(location.search);
+  const view = params.get('view');
+  if (view && ['panel', 'voice', 'alerts', 'queue'].includes(view)) goto(view);
+
+  // El audio móvil requiere un gesto: desbloqueamos al primer toque
+  const unlockOnce = () => {
+    unlockAudio();
+    tts.loadVoices();
+    document.removeEventListener('pointerdown', unlockOnce);
+    document.removeEventListener('keydown', unlockOnce);
+  };
+  document.addEventListener('pointerdown', unlockOnce, { passive: true });
+  document.addEventListener('keydown', unlockOnce);
+
+  // Re-sincronizar la UI cuando el sistema agregue voces tarde
+  if (window.speechSynthesis) {
+    setTimeout(() => { tts.loadVoices(); syncAll(); }, 900);
+  }
+
+  // Aviso si el navegador no soporta TTS
+  if (!('speechSynthesis' in window)) {
+    toast('Este navegador no soporta lectura por voz. Usa Chrome en Android.', 'error', 7000);
+  }
+
+  // Guardar ajustes al salir
+  window.addEventListener('pagehide', () => {
+    store.save();
+    tts.stop();
+  });
+
+  // Recuperar el estado "conectado" sólo informativo: nunca re-conectamos solos
+  store.emit('boot', store.settings);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
+} else {
+  boot();
+}
+
+// Service worker (PWA instalable + offline básico)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/static/sw.js').catch(() => {
+      /* silencioso: la app funciona sin caché */
+    });
+  });
+}

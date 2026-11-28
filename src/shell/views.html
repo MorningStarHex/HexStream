@@ -1,0 +1,489 @@
+      <!-- ══════════ NAV TABS ══════════ -->
+      <nav class="tabs" aria-label="Secciones">
+        <button class="tab is-active" type="button" data-goto="panel" id="tab-panel">
+          <svg class="ic"><use href="#i-zap" /></svg> Panel
+        </button>
+        <button class="tab" type="button" data-goto="voice" id="tab-voice">
+          <svg class="ic"><use href="#i-mic" /></svg> Voz
+        </button>
+        <button class="tab" type="button" data-goto="alerts" id="tab-alerts">
+          <svg class="ic"><use href="#i-bell" /></svg> Alertas
+        </button>
+        <button class="tab" type="button" data-goto="queue" id="tab-queue">
+          <svg class="ic"><use href="#i-list" /></svg> Cola
+          <span class="count" id="tab-queue-count"></span>
+        </button>
+      </nav>
+
+      <!-- ══════════ PANEL ══════════ -->
+      <section class="view is-active" id="view-panel" data-view="panel">
+
+        <article class="hero" id="hero">
+          <div class="hero-top">
+            <div class="hero-orb">
+              <img src="/static/brand/hexstream-mark.svg" alt="" width="48" height="48" />
+            </div>
+            <div class="hero-info">
+              <div class="hero-eyebrow">
+                <svg class="ic" style="width:12px;height:12px"><use href="#i-radio" /></svg>
+                <span id="hero-state-label">Listo para conectar</span>
+              </div>
+              <h2 class="hero-title" id="hero-title">Conecta tu Live</h2>
+              <p class="hero-meta" id="hero-meta">Escribe tu @usuario y HexStream leerá el chat por ti.</p>
+            </div>
+          </div>
+
+          <div class="hero-stats">
+            <div class="stat"><b id="stat-viewers">—</b><span>Espect.</span></div>
+            <div class="stat"><b id="stat-comments">0</b><span>Coments.</span></div>
+            <div class="stat"><b id="stat-gifts">0</b><span>Regalos</span></div>
+            <div class="stat"><b id="stat-follows">0</b><span>Seguid.</span></div>
+          </div>
+
+          <div class="connect-area">
+            <div class="segmented" id="source-switch" role="group" aria-label="Fuente del Live">
+              <button type="button" data-source="bridge" class="is-active">
+                <svg class="ic"><use href="#i-wifi" /></svg> Live real
+              </button>
+              <button type="button" data-source="demo">
+                <svg class="ic"><use href="#i-sparkles" /></svg> Demo
+              </button>
+            </div>
+
+            <form id="connect-form" autocomplete="off" novalidate>
+              <div class="field">
+                <span class="at" aria-hidden="true">@</span>
+                <input
+                  id="room-input"
+                  name="room"
+                  type="text"
+                  inputmode="text"
+                  placeholder="tu_usuario_tiktok"
+                  aria-label="Usuario o enlace del Live de TikTok"
+                  spellcheck="false"
+                  autocapitalize="none"
+                  autocorrect="off"
+                />
+                <button class="icon-btn" type="button" id="btn-paste" aria-label="Pegar enlace" title="Pegar enlace del Live">
+                  <svg class="ic"><use href="#i-link" /></svg>
+                </button>
+              </div>
+
+              <p class="connect-hint" id="connect-hint">
+                <svg class="ic"><use href="#i-info" /></svg>
+                <span>Acepta <b style="color:#d8b4fe">@usuario</b> o el enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b></span>
+              </p>
+
+              <button class="btn-neon" id="btn-connect" type="submit" style="margin-top:12px">
+                <svg class="ic" id="btn-connect-icon"><use href="#i-zap" /></svg>
+                <span id="btn-connect-label">Conectar Live</span>
+              </button>
+            </form>
+
+            <div class="quick-row">
+              <button class="btn btn--sm btn--ghost" type="button" id="btn-quick-demo">
+                <svg class="ic"><use href="#i-play" /></svg> Probar sin Live
+              </button>
+              <button class="btn btn--sm btn--ghost" type="button" id="btn-quick-voice">
+                <svg class="ic"><use href="#i-volume" /></svg> Probar voz
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <div class="section-label">Actividad reciente</div>
+        <ol class="queue queue--compact" id="recent-list" aria-live="polite"></ol>
+
+        <div class="section-label">Estado del sistema</div>
+        <article class="card">
+          <div class="kv"><span>Motor de voz del dispositivo</span><b id="check-tts">Comprobando…</b></div>
+          <div class="kv"><span>Voces en español</span><b id="check-voices">—</b></div>
+          <div class="kv"><span>Audio de alertas</span><b id="check-audio">Comprobando…</b></div>
+          <div class="kv"><span>Puente TikTok</span><b id="check-bridge">Sin configurar</b></div>
+          <div class="kv"><span>Consumo de batería</span><b>Optimizado</b></div>
+        </article>
+
+        <div class="section-label">Primeros pasos</div>
+        <article class="card">
+          <div class="stack-12">
+            <div class="row" style="align-items:flex-start">
+              <span class="pill" data-kind="demo" style="flex:0 0 auto">1</span>
+              <p class="card-sub" style="margin-top:2px">Prueba el <b style="color:#e9d5ff">modo Demo</b> para ver la cola, la voz y las alertas funcionando sin tu Live.</p>
+            </div>
+            <div class="row" style="align-items:flex-start">
+              <span class="pill" style="flex:0 0 auto">2</span>
+              <p class="card-sub" style="margin-top:2px">Para leer tu Live real, activa el <b style="color:#e9d5ff">puente HexStream</b> (incluido en el proyecto) y pega su dirección en Ajustes.</p>
+            </div>
+            <div class="row" style="align-items:flex-start">
+              <span class="pill" style="flex:0 0 auto">3</span>
+              <p class="card-sub" style="margin-top:2px">Ajusta <b style="color:#e9d5ff">volumen, tono y velocidad</b> y activa el filtro de spam antes de salir en directo.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ══════════ VOZ / TTS ══════════ -->
+      <section class="view" id="view-voice" data-view="voice">
+        <article class="card card--glow">
+          <div class="row row--between" style="gap:16px">
+            <div style="min-width:0">
+              <h3 class="card-title">
+                <svg class="ic" style="color:#f0abfc"><use href="#i-mic" /></svg>
+                Lectura de comentarios
+              </h3>
+              <p class="card-sub">Solo los comentarios del chat se leen en voz alta.</p>
+            </div>
+            <button class="switch" id="tts-toggle" type="button" role="switch" aria-checked="true" aria-label="Activar lectura de comentarios"></button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="voice-card">
+            <span class="v-icon"><svg class="ic"><use href="#i-headphones" /></svg></span>
+            <div class="v-copy">
+              <b id="voice-name">Voz del dispositivo</b>
+              <small id="voice-lang">Español · motor nativo</small>
+            </div>
+            <button class="btn btn--sm" type="button" id="btn-voice-preview">
+              <svg class="ic"><use href="#i-play" /></svg> Probar
+            </button>
+          </div>
+
+          <div class="mt-12">
+            <label class="card-sub" for="voice-select" style="display:block;margin-bottom:6px;font-weight:600">Voz del sistema</label>
+            <select class="input" id="voice-select" aria-label="Seleccionar voz del dispositivo"></select>
+          </div>
+
+          <div class="mt-12">
+            <label class="card-sub" for="test-input" style="display:block;margin-bottom:6px;font-weight:600">Frase de prueba</label>
+            <div class="row">
+              <input class="input" id="test-input" type="text" value="¡Hola! Soy HexStream y leeré tu chat." aria-label="Frase de prueba" />
+              <button class="btn btn--sm" type="button" id="btn-test-voice" style="flex:0 0 auto">Leer</button>
+            </div>
+          </div>
+        </article>
+
+        <div class="section-label">Ajuste rápido de voz</div>
+        <article class="card">
+          <div class="slider-block">
+            <div class="slider-head">
+              <label for="vol-range">Volumen</label>
+              <span class="val" id="vol-val">90%</span>
+            </div>
+            <input type="range" id="vol-range" min="0" max="100" step="1" value="90" aria-label="Volumen" />
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head">
+              <label for="pitch-range">Tono</label>
+              <span class="val" id="pitch-val">×1.0</span>
+            </div>
+            <input type="range" id="pitch-range" min="0.5" max="1.8" step="0.05" value="1" aria-label="Tono" />
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head">
+              <label for="rate-range">Velocidad</label>
+              <span class="val" id="rate-val">×1.0</span>
+            </div>
+            <input type="range" id="rate-range" min="0.6" max="1.9" step="0.05" value="1" aria-label="Velocidad" />
+          </div>
+
+          <div class="divider"></div>
+          <div class="row row--between">
+            <p class="card-sub" style="margin:0">Aplicar a la próxima frase en cola</p>
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-voice-reset">Restablecer</button>
+          </div>
+        </article>
+
+        <div class="section-label">Filtros del chat</div>
+        <article class="card">
+          <div class="switch-row" id="spam-row" style="margin-bottom:14px">
+            <div class="switch-copy">
+              <span class="switch-title">Filtro de spam</span>
+              <span class="switch-desc">Descarta mensajes repetidos, enlaces y gritos antes de la voz.</span>
+            </div>
+            <button class="switch" id="spam-toggle" type="button" role="switch" aria-checked="true" aria-label="Filtro de spam"></button>
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head">
+              <label for="minlen-range">Longitud mínima</label>
+              <span class="val" id="minlen-val">2</span>
+            </div>
+            <input type="range" id="minlen-range" min="0" max="12" step="1" value="2" aria-label="Longitud mínima de comentario" />
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Omitir emojis repetidos</b>
+              <small>Colapsa cadenas como 🔥🔥🔥🔥 para no leerlas.</small>
+            </div>
+            <button class="switch" id="emoji-toggle" type="button" role="switch" aria-checked="true" aria-label="Omitir emojis repetidos"></button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Bloquear enlaces</b>
+              <small>Descarta mensajes con http, www o dominios.</small>
+            </div>
+            <button class="switch" id="link-toggle" type="button" role="switch" aria-checked="true" aria-label="Bloquear enlaces"></button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Ignorar MAYÚSCULAS</b>
+              <small>Evita la voz a gritos en mensajes todo en mayúsculas.</small>
+            </div>
+            <button class="switch" id="caps-toggle" type="button" role="switch" aria-checked="false" aria-label="Ignorar mayúsculas"></button>
+          </div>
+
+          <div class="mt-12">
+            <label class="card-sub" for="blocked-input" style="display:block;margin-bottom:6px;font-weight:600">Palabras bloqueadas (separadas por coma)</label>
+            <input class="input" id="blocked-input" type="text" placeholder="spam, sigue, promo" aria-label="Palabras bloqueadas" />
+          </div>
+
+          <div class="mt-12">
+            <label class="card-sub" for="maxq-range" style="display:block;margin-bottom:2px;font-weight:600">Tamaño máximo de la cola</label>
+            <div class="slider-block">
+              <div class="slider-head">
+                <label for="maxq-range" style="font-size:11.5px;color:#7d7699">Se descartan los más antiguos al llenarse</label>
+                <span class="val" id="maxq-val">25</span>
+              </div>
+              <input type="range" id="maxq-range" min="5" max="60" step="5" value="25" aria-label="Tamaño máximo de la cola" />
+            </div>
+          </div>
+        </article>
+
+        <div class="banner" data-kind="info" style="margin-top:14px">
+          <svg class="ic"><use href="#i-info" /></svg>
+          <div>Los regalos, compartidos y seguidores <b>no se leen</b>: solo reproducen su sonido. Así el chat nunca se mezcla con las alertas.</div>
+        </div>
+      </section>
+
+      <!-- ══════════ ALERTAS ══════════ -->
+      <section class="view" id="view-alerts" data-view="alerts">
+        <div class="banner" style="margin-bottom:14px">
+          <svg class="ic"><use href="#i-volume-x" /></svg>
+          <div><b>Solo sonido, sin voz.</b> Estos avisos no pasan por el TTS. Cada tipo de evento tiene su propio sonido de notificación.</div>
+        </div>
+
+        <article class="rule" data-kind="gift" data-enabled="true" id="rule-gift">
+          <div class="rule-head">
+            <span class="rule-icon"><svg class="ic"><use href="#i-gift" /></svg></span>
+            <div class="rule-title">
+              <b>Donaciones y regalos</b>
+              <span>Regalo recibido en el Live</span>
+            </div>
+            <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Alertas de regalos"></button>
+          </div>
+          <div class="rule-body">
+            <label for="tpl-gift">Texto en pantalla</label>
+            <input class="input" id="tpl-gift" type="text" value="¡[Usuario] envió [Cantidad] [Regalo]!" />
+            <div class="chips" data-for="tpl-gift">
+              <button class="chip" type="button" data-var="[Usuario]">[Usuario]</button>
+              <button class="chip" type="button" data-var="[Regalo]">[Regalo]</button>
+              <button class="chip" type="button" data-var="[Cantidad]">[Cantidad]</button>
+            </div>
+
+            <div class="sub">
+              <label for="sound-gift">Sonido de notificación</label>
+              <div class="row">
+                <select class="input" id="sound-gift">
+                  <option value="gift">Campanilla neón</option>
+                  <option value="chime">Arpegio cristal</option>
+                  <option value="coin">Moneda retro</option>
+                  <option value="none">Sin sonido</option>
+                </select>
+                <button class="icon-btn" type="button" data-preview-sound="gift" data-select="sound-gift" aria-label="Escuchar sonido">
+                  <svg class="ic"><use href="#i-play" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="sub">
+              <label for="coins-gift">Valor mínimo del regalo (monedas)</label>
+              <input class="input" id="coins-gift" type="number" min="0" step="1" value="0" inputmode="numeric" />
+            </div>
+
+            <div class="rule-foot">
+              <span class="sound-tag"><svg class="ic"><use href="#i-volume" /></svg> Solo sonido</span>
+              <button class="btn btn--sm btn--ghost" type="button" data-test-alert="gift">Probar aviso</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="rule" data-kind="share" data-enabled="true" id="rule-share">
+          <div class="rule-head">
+            <span class="rule-icon"><svg class="ic"><use href="#i-share" /></svg></span>
+            <div class="rule-title">
+              <b>Compartidos del Live</b>
+              <span>Alguien compartió tu directo</span>
+            </div>
+            <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Alertas de compartidos"></button>
+          </div>
+          <div class="rule-body">
+            <label for="tpl-share">Texto en pantalla</label>
+            <input class="input" id="tpl-share" type="text" value="[Usuario] compartió el Live" />
+            <div class="chips" data-for="tpl-share">
+              <button class="chip" type="button" data-var="[Usuario]">[Usuario]</button>
+            </div>
+
+            <div class="sub">
+              <label for="sound-share">Sonido de notificación</label>
+              <div class="row">
+                <select class="input" id="sound-share">
+                  <option value="share">Barrido aire</option>
+                  <option value="pop">Pop doble</option>
+                  <option value="chime">Arpegio cristal</option>
+                  <option value="none">Sin sonido</option>
+                </select>
+                <button class="icon-btn" type="button" data-preview-sound="share" data-select="sound-share" aria-label="Escuchar sonido">
+                  <svg class="ic"><use href="#i-play" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="rule-foot">
+              <span class="sound-tag"><svg class="ic"><use href="#i-volume" /></svg> Solo sonido</span>
+              <button class="btn btn--sm btn--ghost" type="button" data-test-alert="share">Probar aviso</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="rule" data-kind="follow" data-enabled="true" id="rule-follow">
+          <div class="rule-head">
+            <span class="rule-icon"><svg class="ic"><use href="#i-user-plus" /></svg></span>
+            <div class="rule-title">
+              <b>Nuevos seguidores</b>
+              <span>Se unieron a tu comunidad</span>
+            </div>
+            <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Alertas de nuevos seguidores"></button>
+          </div>
+          <div class="rule-body">
+            <label for="tpl-follow">Texto en pantalla</label>
+            <input class="input" id="tpl-follow" type="text" value="¡Gracias por seguir, [Usuario]!" />
+            <div class="chips" data-for="tpl-follow">
+              <button class="chip" type="button" data-var="[Usuario]">[Usuario]</button>
+            </div>
+
+            <div class="sub">
+              <label for="sound-follow">Sonido de notificación</label>
+              <div class="row">
+                <select class="input" id="sound-follow">
+                  <option value="follow">Burbuja cálida</option>
+                  <option value="pop">Pop doble</option>
+                  <option value="coin">Moneda retro</option>
+                  <option value="none">Sin sonido</option>
+                </select>
+                <button class="icon-btn" type="button" data-preview-sound="follow" data-select="sound-follow" aria-label="Escuchar sonido">
+                  <svg class="ic"><use href="#i-play" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="rule-foot">
+              <span class="sound-tag"><svg class="ic"><use href="#i-volume" /></svg> Solo sonido</span>
+              <button class="btn btn--sm btn--ghost" type="button" data-test-alert="follow">Probar aviso</button>
+            </div>
+          </div>
+        </article>
+
+        <div class="section-label">Rangos de donaciones</div>
+        <article class="card" id="gift-ranges-card">
+          <div class="row row--between" style="gap:12px">
+            <div><h3 class="card-title"><svg class="ic" style="color:#f0abfc"><use href="#i-gift" /></svg> Sonido según monedas</h3><p class="card-sub">Asigna un sonido distinto a cada cantidad recibida.</p></div>
+            <button class="btn btn--sm" type="button" id="btn-add-gift-range"><svg class="ic"><use href="#i-plus" /></svg> Añadir</button>
+          </div>
+          <div class="range-list mt-12" id="gift-ranges-list"></div>
+          <div class="divider"></div>
+          <label class="card-sub" for="custom-sound-input" style="display:block;margin-bottom:6px;font-weight:600">Agregar sonido desde el dispositivo</label>
+          <input class="input" id="custom-sound-name" type="text" placeholder="Nombre del sonido (opcional)" />
+          <input class="input mt-12" id="custom-sound-input" type="file" accept="audio/*" />
+          <p class="card-sub mt-12" style="margin-bottom:0">Formatos recomendados: MP3, WAV u OGG. Se guardan solo en este dispositivo.</p>
+          <div class="range-list mt-12" id="custom-sounds-list"></div>
+        </article>
+
+        <div class="section-label">Volumen de alertas</div>
+        <article class="card">
+          <div class="slider-block">
+            <div class="slider-head">
+              <label for="alert-vol">Volumen de los avisos</label>
+              <span class="val" id="alert-vol-val">80%</span>
+            </div>
+            <input type="range" id="alert-vol" min="0" max="100" step="1" value="80" aria-label="Volumen de alertas" />
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Mostrar aviso en pantalla</b>
+              <small>Una tarjeta flotante con el texto configurado.</small>
+            </div>
+            <button class="switch" id="onscreen-toggle" type="button" role="switch" aria-checked="true" aria-label="Mostrar aviso en pantalla"></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Anti-repetición</b>
+              <small>Mínimo 2 s entre sonidos del mismo tipo.</small>
+            </div>
+            <button class="switch" id="cooldown-toggle" type="button" role="switch" aria-checked="true" aria-label="Anti-repetición"></button>
+          </div>
+          <button class="btn btn--block mt-12" type="button" id="btn-test-all">
+            <svg class="ic"><use href="#i-bell" /></svg> Probar los 3 sonidos
+          </button>
+        </article>
+      </section>
+
+      <!-- ══════════ COLA ══════════ -->
+      <section class="view" id="view-queue" data-view="queue">
+        <div class="now-strip" id="now-strip" hidden>
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="now-text" id="now-text">Leyendo…</span>
+          <button class="icon-btn" type="button" id="btn-skip" aria-label="Saltar mensaje actual" title="Saltar" style="width:30px;height:30px">
+            <svg class="ic"><use href="#i-chevron" style="transform:rotate(-90deg)" /></svg>
+          </button>
+        </div>
+
+        <article class="card">
+          <div class="queue-toolbar">
+            <button class="btn btn--sm" type="button" id="btn-pause">
+              <svg class="ic" id="pause-icon"><use href="#i-pause" /></svg>
+              <span id="pause-label">Pausar voz</span>
+            </button>
+            <div class="filter-tabs" role="group" aria-label="Filtrar cola">
+              <button type="button" class="is-active" data-filter="all">Todo</button>
+              <button type="button" data-filter="queued">En cola</button>
+              <button type="button" data-filter="read">Leídos</button>
+              <button type="button" data-filter="alert">Avisos</button>
+              <button type="button" data-filter="skipped">Omitidos</button>
+            </div>
+          </div>
+
+          <ol class="queue" id="queue-list" aria-live="polite" aria-relevant="additions"></ol>
+
+          <div class="row mt-12" style="gap:8px">
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-clear-read" style="flex:1">
+              <svg class="ic"><use href="#i-check" /></svg> Limpiar leídos
+            </button>
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-clear-all" style="flex:1">
+              <svg class="ic"><use href="#i-trash" /></svg> Vaciar cola
+            </button>
+          </div>
+        </article>
+
+        <div class="section-label">Contadores de sesión</div>
+        <article class="card">
+          <div class="kv"><span>Comentarios leídos</span><b id="metric-read">0</b></div>
+          <div class="kv"><span>Mensajes omitidos</span><b id="metric-skipped">0</b></div>
+          <div class="kv"><span>Regalos recibidos</span><b id="metric-gifts">0</b></div>
+          <div class="kv"><span>Compartidos</span><b id="metric-shares">0</b></div>
+          <div class="kv"><span>Nuevos seguidores</span><b id="metric-follows">0</b></div>
+          <div class="kv"><span>Tiempo conectado</span><b id="metric-uptime">00:00</b></div>
+        </article>
+
+        <div class="banner" data-kind="info" style="margin-top:14px">
+          <svg class="ic"><use href="#i-lock" /></svg>
+          <div>La cola vive solo en este dispositivo: no se envía a ningún servidor y se vacía al cerrar la sesión.</div>
+        </div>
+      </section>

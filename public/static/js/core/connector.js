@@ -1,0 +1,373 @@
+/* ============================================================
+   HexStream · connector.js
+   Fuentes de eventos:
+     · bridge  → WebSocket al puente Node (TikTok-Live-Connector)
+     · demo    → generador local para probar sin Live
+   El conector NO inicia sesión: solo recibe eventos públicos.
+   ============================================================ */
+
+import { store, normalizeRoom } from './store.js';
+import { addComment, addAlert, resetQueueOnDisconnect } from './queue.js';
+
+/* ============================================================
+   Demo
+   ============================================================ */
+
+const DEMO_USERS = [
+  'maria_streamer', 'pedro_99', 'luis_gamer', 'sofy_neon', 'el_tiketudo',
+  'dani_gg', 'vale_ok', 'wilo_black', 'ana_vibes', 'juanpro_23',
+  'cami_star', 'memo_tv', 'karla_fit', 'diego.exe', 'nicole_ar',
+];
+
+const DEMO_COMMENTS = [
+  'Hola desde Monterrey, saludos',
+  'Qué buen stream hoy',
+  'Se escucha súper bien la voz',
+  '¿De qué país eres?',
+  'Jajaja me encantó eso',
+  'Primera vez en tu live',
+  'Sube el volumen un poquito',
+  'Enseña el setup porfa',
+  'Voy a compartir el live',
+  '🔥🔥🔥🔥',
+  'Sígueme y te sigo',
+  'Buena música la de ahora',
+  '¿Qué juego es el de atrás?',
+  'Saludos a todos los del chat',
+  'Ya te di like en los tres videos',
+  'Este panel está increíble',
+  '¿Cómo se llama la app?',
+  'Modo nocturno se ve muy bien',
+  'gg wp',
+  'jajajajajajajajaja',
+  'Te mando un regalo ahora',
+  'Estoy desde el trabajo viendo jaja',
+  '¿Cuántas horas llevas en vivo?',
+  'La mejor comunidad de TikTok',
+  'Saludos desde Bogotá',
+  '¿Haces stream mañana?',
+  'Muy buena la explicación',
+  'Apoyo con un regalito',
+  'Se ve pro ese hexágono',
+  'Primera vez que uso esto',
+];
+
+const DEMO_GIFTS = [
+  { name: 'Rosa', coins: 1 },
+  { name: 'TikTok', coins: 1 },
+  { name: 'Helado', coins: 5 },
+  { name: 'Corazón', coins: 10 },
+  { name: 'Rosa GG', coins: 20 },
+  { name: 'Galaxia', coins: 1000 },
+];
+
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/* ============================================================
+   Estado del conector
+   ============================================================ */
+
+export const connector = {
+  mode: null, // 'demo' | 'bridge'
+  room: '',
+  socket: null,
+  demoTimers: [],
+  retry: 0,
+  retryTimer: 0,
+  pingTimer: 0,
+  lastPing: 0,
+  startedAt: 0,
+  manualClose: false,
+  bridgeEvents: 0,
+
+  isConnected() {
+    return store.runtime.conn === 'live' || store.runtime.conn === 'demo';
+  },
+};
+
+function setConn(state, label) {
+  store.runtime.conn = state;
+  store.runtime.connLabel = label;
+  store.emit('conn', { state, label });
+}
+
+export function setRoom(room) {
+  connector.room = normalizeRoom(room);
+  store.runtime.room = connector.room;
+  store.emit('room', connector.room);
+  return connector.room;
+}
+
+/* ============================================================
+   Eventos entrantes normalizados
+   ============================================================ */
+
+export function ingest(event) {
+  if (!event || !event.type) return;
+  switch (event.type) {
+    case 'comment':
+      addComment({
+        user: event.user || 'anónimo',
+        text: event.text || '',
+        avatarUrl: event.avatarUrl || null,
+      });
+      break;
+    case 'gift':
+      addAlert('gift', {
+        user: event.user || 'alguien',
+        giftName: event.giftName || 'un regalo',
+        count: event.count || 1,
+        coins: event.coins || 0,
+        avatarUrl: event.avatarUrl || null,
+      });
+      break;
+    case 'share':
+      addAlert('share', { user: event.user || 'alguien', avatarUrl: event.avatarUrl || null });
+      break;
+    case 'follow':
+      addAlert('follow', { user: event.user || 'alguien', avatarUrl: event.avatarUrl || null });
+      break;
+    case 'viewers':
+      store.runtime.viewers = Number(event.count) || 0;
+      store.emit('viewers', store.runtime.viewers);
+      break;
+    case 'system':
+      store.emit('system', event.text || '');
+      break;
+    default:
+      break;
+  }
+}
+
+/* ============================================================
+   Puente WebSocket
+   ============================================================ */
+
+function bridgeUrl(base, room) {
+  const url = new URL(base);
+  url.searchParams.set('room', room);
+  return url.toString();
+}
+
+export function connectBridge(baseUrl, room) {
+  disconnect({ silent: true });
+  connector.mode = 'bridge';
+  connector.manualClose = false;
+  setRoom(room);
+
+  if (!baseUrl) {
+    setConn('error', 'Falta el puente');
+    store.emit('conn:error', { message: 'Configura la dirección del puente en Ajustes.' });
+    return;
+  }
+
+  let url;
+  try {
+    url = bridgeUrl(baseUrl, connector.room);
+  } catch (e) {
+    setConn('error', 'Puente inválido');
+    store.emit('conn:error', { message: 'La dirección del puente no es válida. Usa ws:// o wss://' });
+    return;
+  }
+
+  setConn('connecting', 'Conectando…');
+  store.runtime.bridge.state = 'connecting';
+  store.emit('bridge', store.runtime.bridge);
+
+  let socket;
+  try {
+    socket = new WebSocket(url);
+  } catch (e) {
+    setConn('error', 'Error de conexión');
+    store.emit('conn:error', { message: 'No se pudo abrir el WebSocket del puente.' });
+    return;
+  }
+
+  connector.socket = socket;
+
+  const openTimeout = setTimeout(() => {
+    if (socket.readyState !== 1) {
+      try { socket.close(); } catch (e) { /* noop */ }
+    }
+  }, 9000);
+
+  socket.addEventListener('open', () => {
+    clearTimeout(openTimeout);
+    connector.retry = 0;
+    connector.startedAt = Date.now();
+    store.runtime.startedAt = connector.startedAt;
+    store.runtime.bridge.state = 'open';
+    store.runtime.bridge.ping = Date.now();
+    store.emit('bridge', store.runtime.bridge);
+    setConn('live', `@${connector.room}`);
+    startHeartbeat();
+  });
+
+  socket.addEventListener('message', (msg) => {
+    let data;
+    try {
+      data = JSON.parse(msg.data);
+    } catch (e) {
+      return;
+    }
+    connector.bridgeEvents += 1;
+    store.runtime.bridge.events = connector.bridgeEvents;
+    store.runtime.bridge.ping = Date.now();
+    store.emit('bridge', store.runtime.bridge);
+
+    if (data.type === 'hello') {
+      if (data.viewers !== undefined) ingest({ type: 'viewers', count: data.viewers });
+      if (data.title) store.emit('stream:title', data.title);
+      setConn('live', `@${connector.room}`);
+      return;
+    }
+    if (data.type === 'pong' || data.type === 'ping') return;
+    if (data.type === 'error') {
+      store.emit('conn:error', { message: data.message || 'El puente informó un error.' });
+      return;
+    }
+    if (data.type === 'closed') {
+      setConn('error', 'Live finalizado');
+      return;
+    }
+    ingest(data);
+  });
+
+  socket.addEventListener('close', () => {
+    clearTimeout(openTimeout);
+    stopHeartbeat();
+    connector.socket = null;
+    store.runtime.bridge.state = 'closed';
+    store.emit('bridge', store.runtime.bridge);
+    if (connector.manualClose) {
+      setConn('idle', 'Sin conexión');
+      return;
+    }
+    if (connector.retry < 4) {
+      connector.retry += 1;
+      setConn('connecting', `Reconectando ${connector.retry}/4…`);
+      connector.retryTimer = setTimeout(() => {
+        if (!connector.manualClose) connectBridge(store.settings.bridgeUrl, connector.room);
+      }, 1200 * connector.retry);
+    } else {
+      setConn('error', 'Puente sin respuesta');
+      store.emit('conn:error', {
+        message: 'No se pudo reconectar. Verifica que el puente siga activo y que el Live esté en directo.',
+      });
+    }
+  });
+
+  socket.addEventListener('error', () => {
+    store.runtime.bridge.state = 'error';
+    store.emit('bridge', store.runtime.bridge);
+  });
+}
+
+function startHeartbeat() {
+  stopHeartbeat();
+  connector.pingTimer = setInterval(() => {
+    const s = connector.socket;
+    if (s && s.readyState === 1) {
+      try { s.send(JSON.stringify({ type: 'ping', t: Date.now() })); } catch (e) { /* noop */ }
+    }
+  }, 20000);
+}
+
+function stopHeartbeat() {
+  clearInterval(connector.pingTimer);
+  connector.pingTimer = 0;
+}
+
+/* ============================================================
+   Demo
+   ============================================================ */
+
+export function connectDemo(room = 'demo_hex') {
+  disconnect({ silent: true });
+  connector.mode = 'demo';
+  connector.manualClose = false;
+  setRoom(room || 'demo_hex');
+  setConn('demo', 'Modo demo');
+  connector.startedAt = Date.now();
+  store.runtime.startedAt = connector.startedAt;
+  store.runtime.viewers = 120 + Math.floor(Math.random() * 900);
+  store.emit('viewers', store.runtime.viewers);
+
+  const speed = store.settings.demo.speed;
+  const base = speed === 'fast' ? 1500 : speed === 'slow' ? 6000 : 3200;
+  const jitter = () => base * (0.55 + Math.random() * 0.9);
+
+  const loopComment = () => {
+    if (connector.mode !== 'demo') return;
+    ingest({ type: 'comment', user: pick(DEMO_USERS), text: pick(DEMO_COMMENTS) });
+    connector.demoTimers.push(setTimeout(loopComment, jitter()));
+  };
+  connector.demoTimers.push(setTimeout(loopComment, 900));
+
+  const loopAlert = () => {
+    if (connector.mode !== 'demo') return;
+    if (store.settings.demo.alerts) {
+      const roll = Math.random();
+      if (roll < 0.5) {
+        const g = pick(DEMO_GIFTS);
+        ingest({
+          type: 'gift',
+          user: pick(DEMO_USERS),
+          giftName: g.name,
+          coins: g.coins,
+          count: Math.random() < 0.2 ? 3 : 1,
+        });
+      } else if (roll < 0.8) {
+        ingest({ type: 'share', user: pick(DEMO_USERS) });
+      } else {
+        ingest({ type: 'follow', user: pick(DEMO_USERS) });
+      }
+    }
+    connector.demoTimers.push(setTimeout(loopAlert, base * (2.4 + Math.random() * 2.2)));
+  };
+  connector.demoTimers.push(setTimeout(loopAlert, 2600));
+
+  // Espectadores fluctuando
+  const viewersTimer = setInterval(() => {
+    if (connector.mode !== 'demo') return;
+    const delta = Math.round((Math.random() - 0.42) * 22);
+    store.runtime.viewers = Math.max(40, (store.runtime.viewers || 100) + delta);
+    store.emit('viewers', store.runtime.viewers);
+  }, 5000);
+  connector.demoTimers.push(viewersTimer);
+}
+
+/* ============================================================
+   Cierre
+   ============================================================ */
+
+export function disconnect({ silent = false } = {}) {
+  connector.manualClose = true;
+  connector.mode = null;
+  clearTimeout(connector.retryTimer);
+  stopHeartbeat();
+  for (const t of connector.demoTimers) {
+    clearTimeout(t);
+    clearInterval(t);
+  }
+  connector.demoTimers = [];
+  if (connector.socket) {
+    try { connector.socket.close(); } catch (e) { /* noop */ }
+    connector.socket = null;
+  }
+  connector.retry = 0;
+  connector.startedAt = 0;
+  store.runtime.startedAt = 0;
+  store.runtime.viewers = null;
+  store.emit('viewers', null);
+  resetQueueOnDisconnect();
+  if (!silent) setConn('idle', 'Sin conexión');
+  else setConn('idle', 'Sin conexión');
+}
+
+export function togglePause() {
+  // Reservado: la pausa vive en ui.js para no acoplar
+  return store.runtime.paused;
+}

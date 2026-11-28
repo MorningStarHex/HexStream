@@ -1,0 +1,1225 @@
+/* ============================================================
+   HexStream · ui.js
+   Render, enlace de controles, avisos flotantes y ajustes
+   ============================================================ */
+
+import { store, setPath, normalizeRoom, formatNumber, formatUptime, initials } from './core/store.js';
+import { tts, playSound, playAlert, unlockAudio, audioState, SOUNDS } from './core/audio.js';
+import {
+  addComment, addAlert, skipCurrent, setPaused, getItems, rerun, removeItem,
+  clearRead, clearAll, pump,
+} from './core/queue.js';
+import { connector, connectBridge, connectDemo, disconnect, setRoom, ingest } from './core/connector.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+const STATUS_LABEL = {
+  queued: 'En cola',
+  speaking: 'Leyendo',
+  read: 'Leído',
+  alert: 'Aviso',
+  muted: 'Silenciado',
+  skipped: 'Omitido',
+};
+
+const KIND_ICON = { gift: 'i-gift', share: 'i-share', follow: 'i-user-plus', comment: 'i-message', system: 'i-info' };
+
+const KIND_LABEL = {
+  comment: 'comentario',
+  gift: 'regalo',
+  share: 'compartido',
+  follow: 'seguidor',
+  system: 'sistema',
+};
+
+let activeFilter = 'all';
+let currentView = 'panel';
+let wakeLock = null;
+let uptimeTimer = 0;
+let lastRenderKey = '';
+
+/* ============================================================
+   Helpers
+   ============================================================ */
+
+export function escapeHTML(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+export function toast(message, kind = 'info', ttl = 3600) {
+  const wrap = $('#toasts');
+  if (!wrap) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.dataset.kind = kind;
+  const icon = { ok: 'i-check-circle', warn: 'i-alert', error: 'i-alert', info: 'i-info' }[kind] || 'i-info';
+  el.innerHTML = `<svg class="ic"><use href="#${icon}"/></svg><div>${escapeHTML(message)}</div>`;
+  wrap.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 280);
+  }, ttl);
+}
+
+function timeAgo(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 5) return 'ahora';
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h`;
+}
+
+/**
+ * Sugiere la dirección del puente según cómo se sirvió la app.
+ * - En http:// (LAN, dev local) el mismo host del puente es la apuesta segura.
+ * - En https:// un ws:// a IP local se bloquea por contenido mixto: hace falta wss://
+ */
+export function suggestBridgeUrl() {
+  const { protocol, hostname } = location;
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(hostname);
+  if (protocol === 'http:') return `ws://${hostname}:8787`;
+  if (isLocal) return 'ws://localhost:8787';
+  return '';
+}
+
+function setSliderFill(input) {
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 100);
+  const val = Number(input.value);
+  const pct = ((val - min) / (max - min)) * 100;
+  input.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct))}%`);
+}
+
+/* ============================================================
+   Navegación
+   ============================================================ */
+
+export function goto(view) {
+  currentView = view;
+  $$('.view').forEach((el) => el.classList.toggle('is-active', el.dataset.view === view));
+  $$('.tab').forEach((el) => el.classList.toggle('is-active', el.dataset.goto === view));
+  $$('.dock button').forEach((el) => el.classList.toggle('is-active', el.dataset.goto === view));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (view === 'queue') renderQueue(true);
+  if (view === 'voice') syncVoiceUI();
+  store.emit('view', view);
+}
+
+/* ============================================================
+   Render de la cola
+   ============================================================ */
+
+function itemMeta(item) {
+  const bits = [];
+  bits.push(KIND_LABEL[item.kind] || item.kind);
+  if (item.kind === 'gift' && item.extra && item.extra.giftName) {
+    const n = item.extra.count > 1 ? ` ×${item.extra.count}` : '';
+    bits.push(`${item.extra.giftName}${n}`);
+  }
+  bits.push(timeAgo(item.at));
+  if (item.status === 'skipped' && item.reason) bits.push(item.reason);
+  if (item.status === 'muted' && item.reason) bits.push(item.reason);
+  return bits.map((b) => escapeHTML(b)).join(' <span class="dotsep">·</span> ');
+}
+
+function buildItem(item) {
+  const li = document.createElement('li');
+  li.className = 'q-item';
+  li.dataset.id = item.id;
+  li.dataset.kind = item.kind;
+  li.dataset.status = item.status;
+
+  const isComment = item.kind === 'comment';
+  const avatar = isComment
+    ? `<div class="q-avatar">${escapeHTML(item.initials || initials(item.user))}</div>`
+    : `<div class="q-avatar"><svg class="ic"><use href="#${KIND_ICON[item.kind] || 'i-info'}"/></svg></div>`;
+
+  li.innerHTML = `
+    ${avatar}
+    <div class="q-main">
+      <div class="q-line">
+        <span class="q-user">${escapeHTML(item.user)}</span>
+      </div>
+      <div class="q-text">${escapeHTML(item.text)}</div>
+      <div class="q-meta">${itemMeta(item)}</div>
+    </div>
+    <span class="q-status">${STATUS_LABEL[item.status] || item.status}</span>
+    <button class="q-del" type="button" aria-label="Quitar de la cola" data-del="${item.id}">
+      <svg class="ic"><use href="#i-x"/></svg>
+    </button>
+  `;
+  return li;
+}
+
+function updateItem(el, item) {
+  if (el.dataset.status !== item.status) {
+    el.dataset.status = item.status;
+    const st = el.querySelector('.q-status');
+    if (st) st.textContent = STATUS_LABEL[item.status] || item.status;
+  }
+  const meta = el.querySelector('.q-meta');
+  if (meta) meta.innerHTML = itemMeta(item);
+}
+
+export function renderQueue(force = false) {
+  const list = $('#queue-list');
+  if (!list) return;
+
+  const all = getItems();
+  const visible = all
+    .filter((it) => {
+      if (activeFilter === 'all') return true;
+      if (activeFilter === 'queued') return it.status === 'queued' || it.status === 'speaking';
+      return it.status === activeFilter;
+    })
+    .slice(-80)
+    .reverse();
+
+  const key = `${activeFilter}|${visible.map((i) => `${i.id}:${i.status}`).join(',')}`;
+  if (!force && key === lastRenderKey) {
+    renderRecent();
+    updateBars();
+    return;
+  }
+  lastRenderKey = key;
+
+  const existing = new Map($$(('.q-item'), list).map((el) => [el.dataset.id, el]));
+
+  if (!visible.length) {
+    list.innerHTML = `
+      <div class="empty">
+        <svg class="ic"><use href="#i-list"/></svg>
+        <div>
+          <b>La cola está vacía</b>
+          <span>Conecta un Live o prueba el modo demo</span>
+        </div>
+      </div>`;
+    renderRecent();
+    updateBars();
+    return;
+  }
+
+  if (list.querySelector('.empty')) list.innerHTML = '';
+
+  // Reutilizar nodos por id (evita re-animar todo)
+  const frag = document.createDocumentFragment();
+  for (const item of visible) {
+    let el = existing.get(item.id);
+    if (el) {
+      existing.delete(item.id);
+      updateItem(el, item);
+      frag.appendChild(el);
+    } else {
+      frag.appendChild(buildItem(item));
+    }
+  }
+  for (const el of existing.values()) el.remove();
+  list.appendChild(frag);
+
+  renderRecent();
+  updateBars();
+}
+
+function renderRecent() {
+  const list = $('#recent-list');
+  if (!list) return;
+  const all = getItems().slice(-4).reverse();
+  if (!all.length) {
+    list.innerHTML = `
+      <div class="empty">
+        <svg class="ic"><use href="#i-activity"/></svg>
+        <div>
+          <b>Sin actividad todavía</b>
+          <span>Los comentarios y avisos aparecerán aquí</span>
+        </div>
+      </div>`;
+    return;
+  }
+  list.innerHTML = all.map((it) => {
+    const avatar = it.kind === 'comment'
+      ? `<div class="q-avatar">${escapeHTML(it.initials || initials(it.user))}</div>`
+      : `<div class="q-avatar"><svg class="ic"><use href="#${KIND_ICON[it.kind] || 'i-info'}"/></svg></div>`;
+    return `
+      <li class="q-item" data-kind="${it.kind}" data-status="${it.status}" data-id="${it.id}">
+        ${avatar}
+        <div class="q-main">
+          <div class="q-line"><span class="q-user">${escapeHTML(it.user)}</span></div>
+          <div class="q-text">${escapeHTML(it.text)}</div>
+          <div class="q-meta">${itemMeta(it)}</div>
+        </div>
+        <span class="q-status">${STATUS_LABEL[it.status] || it.status}</span>
+      </li>`;
+  }).join('');
+}
+
+function updateBars() {
+  const all = getItems();
+  const queued = all.filter((i) => i.status === 'queued' || i.status === 'speaking').length;
+  const badge = $('#dock-badge');
+  const tabCount = $('#tab-queue-count');
+  if (badge) badge.textContent = queued ? String(queued) : '';
+  if (tabCount) tabCount.textContent = queued ? String(queued) : '';
+}
+
+function updateMetrics() {
+  const s = store.runtime.stats;
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('#metric-read', s.read);
+  set('#metric-skipped', s.skipped);
+  set('#metric-gifts', s.gifts);
+  set('#metric-shares', s.shares);
+  set('#metric-follows', s.follows);
+  set('#stat-comments', s.comments);
+  set('#stat-gifts', s.gifts);
+  set('#stat-follows', s.follows);
+  set('#stat-viewers', formatNumber(store.runtime.viewers));
+  if (store.runtime.startedAt) {
+    set('#metric-uptime', formatUptime(Date.now() - store.runtime.startedAt));
+  } else {
+    set('#metric-uptime', '00:00');
+  }
+}
+
+/* ============================================================
+   Estado de conexión en la cabecera / hero
+   ============================================================ */
+
+function updateConnUI() {
+  const pill = $('#conn-pill');
+  const text = $('#conn-pill-text');
+  const hero = $('#hero');
+  const label = $('#hero-state-label');
+  const title = $('#hero-title');
+  const meta = $('#hero-meta');
+  const btn = $('#btn-connect');
+  const btnLabel = $('#btn-connect-label');
+  const btnIcon = $('#btn-connect-icon use');
+
+  const state = store.runtime.conn;
+  const pillMap = {
+    idle: ['idle', 'Sin conexión'],
+    connecting: ['connecting', 'Conectando'],
+    live: ['live', 'En vivo'],
+    demo: ['demo', 'Demo'],
+    error: ['error', 'Error'],
+  };
+  const [pState, pText] = pillMap[state] || pillMap.idle;
+  if (pill) pill.dataset.state = pState;
+  if (text) text.textContent = pText;
+
+  const connected = state === 'live' || state === 'demo' || state === 'connecting';
+  if (hero) hero.classList.toggle('is-live', state === 'live' || state === 'demo');
+  if (btn) {
+    btn.classList.toggle('is-live', connected);
+    btn.disabled = state === 'connecting';
+  }
+
+  if (btnLabel) btnLabel.textContent = connected ? 'Detener Live' : 'Conectar Live';
+  if (btnIcon) btnIcon.setAttribute('href', connected ? '#i-volume-x' : '#i-zap');
+
+  if (state === 'live') {
+    if (label) label.textContent = 'Escuchando el chat';
+    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || 'live')} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>LIVE</span>`;
+    if (meta) meta.textContent = 'Solo los comentarios se leen en voz alta.';
+  } else if (state === 'demo') {
+    if (label) label.textContent = 'Sesión de prueba';
+    if (title) title.textContent = 'Modo demo activo';
+    if (meta) meta.textContent = 'Eventos simulados para probar la voz y las alertas.';
+  } else if (state === 'connecting') {
+    if (label) label.textContent = 'Conectando…';
+    if (title) title.textContent = `@${escapeHTML(store.runtime.room || '')}`;
+    if (meta) meta.textContent = 'Buscando el Live en el puente…';
+  } else if (state === 'error') {
+    if (label) label.textContent = 'No se pudo conectar';
+    if (title) title.textContent = 'Revisa el Live o el puente';
+    if (meta) meta.textContent = store.runtime.connLabel || 'Inténtalo de nuevo.';
+  } else {
+    if (label) label.textContent = 'Listo para conectar';
+    if (title) title.textContent = 'Conecta tu Live';
+    if (meta) meta.textContent = 'Escribe tu @usuario y HexStream leerá el chat por ti.';
+  }
+
+  updateMetrics();
+}
+
+/* ============================================================
+   Aviso flotante de alerta
+   ============================================================ */
+
+function showAlertCard(kind, display) {
+  if (!store.settings.alerts.onScreen) return;
+  const layer = $('#alert-layer');
+  if (!layer) return;
+
+  while (layer.children.length >= 2) layer.removeChild(layer.firstChild);
+
+  const el = document.createElement('div');
+  el.className = 'alert-card';
+  el.dataset.kind = kind;
+  const label = { gift: 'Regalo recibido', share: 'Live compartido', follow: 'Nuevo seguidor' }[kind] || 'Aviso';
+  el.innerHTML = `
+    <span class="alert-ic"><svg class="ic"><use href="#${KIND_ICON[kind]}"/></svg></span>
+    <div class="alert-copy">
+      <b>${escapeHTML(display)}</b>
+      <span>${label} · solo sonido</span>
+    </div>
+    <span class="alert-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  `;
+  layer.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 320);
+  }, 3600);
+}
+
+/* ============================================================
+   Voz
+   ============================================================ */
+
+function syncVoiceUI() {
+  const info = tts.describeVoice();
+  const nameEl = $('#voice-name');
+  const langEl = $('#voice-lang');
+  if (nameEl) nameEl.textContent = info.name;
+  if (langEl) langEl.textContent = info.lang;
+
+  const sel = $('#voice-select');
+  if (sel) {
+    const list = (tts.voices.length ? tts.voices : tts.spanish).slice().sort((a, b) => { const ae = /^es/i.test(a.lang || '') ? 0 : 1; const be = /^es/i.test(b.lang || '') ? 0 : 1; return ae - be || String(a.name).localeCompare(String(b.name)); });
+    const current = store.settings.tts.voiceURI;
+    if (!list.length) {
+      sel.innerHTML = '<option value="">Sin voces disponibles</option>';
+    } else {
+      sel.innerHTML = list
+        .map((v) => `<option value="${escapeHTML(v.voiceURI)}"${v.voiceURI === current ? ' selected' : ''}>${escapeHTML(v.name)} · ${escapeHTML(v.lang)}</option>`)
+        .join('');
+      if (!current) sel.selectedIndex = 0;
+    }
+  }
+
+  const set = (id, val) => { const el = $(id); if (el) el.textContent = val; };
+  set('#vol-val', `${Math.round(store.settings.tts.volume * 100)}%`);
+  set('#pitch-val', `×${store.settings.tts.pitch.toFixed(2)}`);
+  set('#rate-val', `×${store.settings.tts.rate.toFixed(2)}`);
+
+  const vol = $('#vol-range');
+  const pitch = $('#pitch-range');
+  const rate = $('#rate-range');
+  if (vol) { vol.value = String(Math.round(store.settings.tts.volume * 100)); setSliderFill(vol); }
+  if (pitch) { pitch.value = String(store.settings.tts.pitch); setSliderFill(pitch); }
+  if (rate) { rate.value = String(store.settings.tts.rate); setSliderFill(rate); }
+
+  const ttsToggle = $('#tts-toggle');
+  if (ttsToggle) ttsToggle.setAttribute('aria-checked', String(store.settings.tts.enabled));
+
+  // Estado del sistema
+  const checkTts = $('#check-tts');
+  if (checkTts) checkTts.textContent = tts.ready ? 'Disponible' : 'No soportado';
+  const checkVoices = $('#check-voices');
+  if (checkVoices) {
+    checkVoices.textContent = tts.spanish.length
+      ? `${tts.spanish.length} ${tts.spanish.length === 1 ? 'voz' : 'voces'}`
+      : (tts.voices.length ? `${tts.voices.length} (otro idioma)` : 'Ninguna');
+  }
+  const checkAudio = $('#check-audio');
+  if (checkAudio) checkAudio.textContent = audioState();
+  const voicesCount = $('#voices-count');
+  if (voicesCount) voicesCount.textContent = String(tts.voices.length || 0);
+}
+
+function syncSwitches() {
+  const f = store.settings.filters;
+  const map = {
+    '#spam-toggle': f.spam,
+    '#emoji-toggle': f.collapseEmoji,
+    '#link-toggle': f.blockLinks,
+    '#caps-toggle': f.skipCaps,
+    '#onscreen-toggle': store.settings.alerts.onScreen,
+    '#cooldown-toggle': store.settings.alerts.cooldown,
+    '#haptic-toggle': store.settings.alerts.haptics,
+    '#wake-toggle': store.settings.ui.wakeLock,
+    '#eco-toggle': store.settings.ui.eco,
+    '#demo-alerts-toggle': store.settings.demo.alerts,
+    '#tts-toggle': store.settings.tts.enabled,
+  };
+  for (const [sel, val] of Object.entries(map)) {
+    const el = $(sel);
+    if (el) el.setAttribute('aria-checked', String(!!val));
+  }
+
+  for (const kind of ['gift', 'share', 'follow']) {
+    const rule = $(`#rule-${kind}`);
+    if (!rule) continue;
+    rule.dataset.enabled = String(!!store.settings.alerts[kind].enabled);
+    const sw = rule.querySelector('.switch');
+    if (sw) sw.setAttribute('aria-checked', String(!!store.settings.alerts[kind].enabled));
+  }
+
+  $$('input[data-path]').forEach((el) => {
+    const path = el.dataset.path;
+    const val = store.get(path);
+    if (document.activeElement === el) return;
+    if (el.type === 'checkbox') el.checked = !!val;
+    else el.value = val ?? '';
+  });
+
+  const minlen = $('#minlen-range');
+  if (minlen) { minlen.value = String(f.minLength); setSliderFill(minlen); }
+  const minlenVal = $('#minlen-val');
+  if (minlenVal) minlenVal.textContent = String(f.minLength);
+
+  const maxq = $('#maxq-range');
+  if (maxq) { maxq.value = String(f.maxQueue); setSliderFill(maxq); }
+  const maxqVal = $('#maxq-val');
+  if (maxqVal) maxqVal.textContent = String(f.maxQueue);
+
+  const alertVol = $('#alert-vol');
+  if (alertVol) { alertVol.value = String(Math.round(store.settings.alerts.volume * 100)); setSliderFill(alertVol); }
+  const alertVolVal = $('#alert-vol-val');
+  if (alertVolVal) alertVolVal.textContent = `${Math.round(store.settings.alerts.volume * 100)}%`;
+
+  const blocked = $('#blocked-input');
+  if (blocked && document.activeElement !== blocked) blocked.value = f.blockedWords.join(', ');
+
+  const speed = $('#demo-speed');
+  if (speed) speed.value = store.settings.demo.speed;
+
+  const bridgeInput = $('#bridge-input');
+  if (bridgeInput && document.activeElement !== bridgeInput) bridgeInput.value = store.settings.bridgeUrl;
+
+  document.body.classList.toggle('eco', !!store.settings.ui.eco);
+}
+
+function syncPauseUI() {
+  const paused = store.runtime.paused;
+  const btn = $('#btn-pause');
+  const label = $('#pause-label');
+  const icon = $('#pause-icon use');
+  const fab = $('#fab-pause');
+  const fabIcon = $('#fab-icon use');
+
+  if (btn) btn.classList.toggle('is-live', paused);
+  if (label) label.textContent = paused ? 'Reanudar voz' : 'Pausar voz';
+  if (icon) icon.setAttribute('href', paused ? '#i-play' : '#i-pause');
+  if (fab) { fab.dataset.state = paused ? 'paused' : 'idle'; fab.setAttribute('aria-label', paused ? 'Reanudar la voz' : 'Pausar la voz'); }
+  if (fabIcon) fabIcon.setAttribute('href', paused ? '#i-play' : '#i-pause');
+}
+
+/* ============================================================
+   Sonidos personalizados y rangos de donaciones
+   ============================================================ */
+
+function soundOptions(selected) {
+  const builtins = Object.entries(SOUNDS).filter(([id]) => id !== 'none');
+  const customs = (store.settings.sounds?.custom || []).map((s) => [s.id, s.name]);
+  return [['none', 'Sin sonido'], ...builtins, ...customs]
+    .map(([id, label]) => `<option value="${escapeHTML(id)}"${id === selected ? ' selected' : ''}>${escapeHTML(label)}</option>`).join('');
+}
+
+function renderGiftRanges() {
+  const list = $('#gift-ranges-list');
+  if (!list) return;
+  const ranges = store.settings.alerts.gift.ranges || [];
+  list.innerHTML = ranges.length ? ranges.map((r, i) => `
+    <div class="card range-row" data-range-id="${escapeHTML(r.id)}" style="padding:10px;margin-bottom:8px">
+      <div class="row row--between" style="gap:8px;align-items:center">
+        <b style="font-size:12px">Rango ${i + 1}</b>
+        <button class="icon-btn" type="button" data-remove-range="${escapeHTML(r.id)}" aria-label="Eliminar rango"><svg class="ic"><use href="#i-trash"/></svg></button>
+      </div>
+      <div class="row mt-12" style="gap:8px;align-items:end">
+        <label class="card-sub" style="flex:1">Desde<input class="input" data-range-field="min" type="number" min="0" step="1" value="${Number(r.min) || 0}" /></label>
+        <label class="card-sub" style="flex:1">Hasta<input class="input" data-range-field="max" type="number" min="0" step="1" placeholder="Sin límite" value="${r.max == null ? '' : Number(r.max)}" /></label>
+      </div>
+      <label class="card-sub mt-12" style="display:block">Sonido<select class="input" data-range-field="sound">${soundOptions(r.sound)}</select></label>
+      <button class="btn btn--sm btn--ghost mt-12" type="button" data-preview-range="${escapeHTML(r.id)}"><svg class="ic"><use href="#i-play"/></svg> Probar este rango</button>
+    </div>`).join('') : '<p class="card-sub">Añade un rango para asignar sonidos por cantidad de monedas.</p>';
+
+  const customList = $('#custom-sounds-list');
+  if (customList) customList.innerHTML = (store.settings.sounds?.custom || []).map((sound) => `
+    <div class="row row--between" style="padding:8px 0;border-top:1px solid rgba(255,255,255,.08)">
+      <span class="card-sub">${escapeHTML(sound.name)}</span>
+      <span class="row" style="gap:6px"><button class="btn btn--sm btn--ghost" type="button" data-preview-custom="${escapeHTML(sound.id)}">Probar</button><button class="icon-btn" type="button" data-remove-custom="${escapeHTML(sound.id)}" aria-label="Eliminar sonido"><svg class="ic"><use href="#i-trash"/></svg></button></span>
+    </div>`).join('');
+}
+
+function saveRangeFromElement(row) {
+  const id = row.dataset.rangeId;
+  const range = (store.settings.alerts.gift.ranges || []).find((r) => r.id === id);
+  if (!range) return;
+  const field = row.querySelector('[data-range-field="min"]');
+  const max = row.querySelector('[data-range-field="max"]');
+  const sound = row.querySelector('[data-range-field="sound"]');
+  range.min = Math.max(0, Number(field?.value) || 0);
+  range.max = max?.value === '' ? null : Math.max(range.min, Number(max.value) || 0);
+  range.sound = sound?.value || 'none';
+  store.save();
+}
+
+function bindGiftRanges() {
+  const list = $('#gift-ranges-list');
+  if (!list || list.dataset.bound) return;
+  list.dataset.bound = '1';
+  list.addEventListener('input', (e) => { const row = e.target.closest('[data-range-id]'); if (row) saveRangeFromElement(row); });
+  list.addEventListener('change', (e) => { const row = e.target.closest('[data-range-id]'); if (row) { saveRangeFromElement(row); if (e.target.matches('[data-range-field="sound"]')) playSound(e.target.value); } });
+  list.addEventListener('click', (e) => {
+    const remove = e.target.closest('[data-remove-range]');
+    if (remove) { store.settings.alerts.gift.ranges = store.settings.alerts.gift.ranges.filter((r) => r.id !== remove.dataset.removeRange); store.save(); renderGiftRanges(); return; }
+    const preview = e.target.closest('[data-preview-range]');
+    if (preview) { const r = store.settings.alerts.gift.ranges.find((x) => x.id === preview.dataset.previewRange); if (r) { unlockAudio(); playSound(r.sound); } }
+  });
+  $('#btn-add-gift-range')?.addEventListener('click', () => {
+    const ranges = store.settings.alerts.gift.ranges || [];
+    ranges.push({ id: `r${Date.now()}`, min: ranges.length ? (Number(ranges[ranges.length - 1].max) || Number(ranges[ranges.length - 1].min) || 0) + 1 : 1, max: null, sound: 'coin', label: `Rango ${ranges.length + 1}` });
+    store.save(); renderGiftRanges();
+  });
+
+  $('#custom-sound-input')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    if (file.size > 4 * 1024 * 1024) { toast('El sonido debe pesar menos de 4 MB.', 'warn'); e.target.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = () => { const name = $('#custom-sound-name')?.value.trim() || file.name.replace(/\.[^.]+$/, ''); store.settings.sounds.custom.push({ id: `custom-${Date.now()}`, name, dataUrl: reader.result }); store.settings.sounds.custom = store.settings.sounds.custom.slice(-12); store.save(); renderGiftRanges(); toast(`Sonido «${name}» agregado.`, 'ok'); e.target.value = ''; if ($('#custom-sound-name')) $('#custom-sound-name').value = ''; };
+    reader.readAsDataURL(file);
+  });
+  $('#custom-sounds-list')?.addEventListener('click', (e) => {
+    const id = e.target.closest('[data-remove-custom]')?.dataset.removeCustom;
+    if (id) { store.settings.sounds.custom = store.settings.sounds.custom.filter((x) => x.id !== id); store.save(); renderGiftRanges(); return; }
+    const preview = e.target.closest('[data-preview-custom]')?.dataset.previewCustom;
+    if (preview) { unlockAudio(); playSound(preview); }
+  });
+}
+
+/* ============================================================
+   Wake lock
+   ============================================================ */
+
+async function requestWakeLock() {
+  if (!('wakeLock' in navigator)) {
+    toast('Este navegador no permite mantener la pantalla activa.', 'warn');
+    return;
+  }
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (e) {
+    toast('No se pudo mantener la pantalla activa.', 'warn');
+  }
+}
+
+async function releaseWakeLock() {
+  if (wakeLock) {
+    try { await wakeLock.release(); } catch (e) { /* noop */ }
+    wakeLock = null;
+  }
+}
+
+/* ============================================================
+   Conexión / desconexión
+   ============================================================ */
+
+export function startSession() {
+  unlockAudio();
+  const bridge = store.settings.bridgeUrl || '';
+  if (store.settings.source === 'bridge' && bridge.startsWith('ws://') && location.protocol === 'https:') {
+    toast('Una web segura no puede abrir ws:// a tu red local. Usa un túnel wss:// o abre HexStream desde el puente.', 'error', 8000);
+    return;
+  }
+  const room = normalizeRoom($('#room-input')?.value || store.settings.room || '');
+  if (store.settings.source === 'demo') {
+    connectDemo(room || 'demo_hex');
+    toast('Modo demo iniciado. Prueba la voz y las alertas.', 'ok');
+    return;
+  }
+
+  if (!room) {
+    toast('Escribe tu @usuario de TikTok o usa el enlace del Live.', 'warn');
+    $('#room-input')?.focus();
+    return;
+  }
+  if (!store.settings.bridgeUrl) {
+    toast('Activa el puente HexStream para leer tu Live real.', 'warn', 5000);
+    openModal('modal-settings');
+    setTimeout(() => $('#bridge-input')?.focus(), 420);
+    return;
+  }
+  setPath('room', room);
+  setRoom(room);
+  connectBridge(store.settings.bridgeUrl, room);
+}
+
+export function stopSession() {
+  disconnect();
+  toast('Sesión detenida.', 'info');
+}
+
+function toggleSession() {
+  const state = store.runtime.conn;
+  if (state === 'live' || state === 'demo' || state === 'connecting') stopSession();
+  else startSession();
+}
+
+/* ============================================================
+   Modales
+   ============================================================ */
+
+export function openModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+export function closeModal(el) {
+  const target = typeof el === 'string' ? document.getElementById(el) : el;
+  if (!target) return;
+  target.hidden = true;
+  document.body.style.overflow = '';
+}
+
+/* ============================================================
+   Enlace de eventos
+   ============================================================ */
+
+function bindSwitch(el, getter, setter) {
+  if (!el) return;
+  el.addEventListener('click', () => {
+    const next = !getter();
+    setter(next);
+    el.setAttribute('aria-checked', String(next));
+    unlockAudio();
+  });
+}
+
+function bindRange(el, getter, setter, onInput) {
+  if (!el) return;
+  setSliderFill(el);
+  el.addEventListener('input', () => {
+    setSliderFill(el);
+    setter(Number(el.value));
+    if (onInput) onInput(Number(el.value));
+  });
+}
+
+export function bindUI() {
+  /* --- Tabs y dock --- */
+  $$('[data-goto]').forEach((el) => {
+    el.addEventListener('click', () => goto(el.dataset.goto));
+  });
+
+  /* --- Fuente --- */
+  $$('#source-switch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const source = btn.dataset.source;
+      setPath('source', source);
+      $$('#source-switch button').forEach((b) => b.classList.toggle('is-active', b === btn));
+      const hint = $('#connect-hint');
+      if (hint) {
+        hint.innerHTML = source === 'demo'
+          ? '<svg class="ic"><use href="#i-sparkles"/></svg><span>Demo: eventos falsos para probar la voz sin Live.</span>'
+          : '<svg class="ic"><use href="#i-info"/></svg><span>Acepta <b style="color:#d8b4fe">@usuario</b> o el enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b></span>';
+      }
+      const input = $('#room-input');
+      if (input) input.placeholder = source === 'demo' ? 'nombre de la sesión demo' : 'tu_usuario_tiktok';
+    });
+  });
+
+  /* --- Formulario de conexión --- */
+  const form = $('#connect-form');
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    toggleSession();
+  });
+
+  $('#btn-connect')?.addEventListener('click', (e) => {
+    if (e.currentTarget.type !== 'submit') {
+      e.preventDefault();
+      toggleSession();
+    }
+  });
+
+  $('#room-input')?.addEventListener('input', (e) => {
+    const cleaned = e.target.value.replace(/^\s+/, '');
+    if (cleaned !== e.target.value) e.target.value = cleaned;
+  });
+
+  $('#btn-paste')?.addEventListener('click', async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const room = normalizeRoom(text);
+      if (room) {
+        $('#room-input').value = room;
+        toast(`Live detectado: @${room}`, 'ok');
+      } else {
+        toast('No se encontró un usuario en el portapapeles.', 'warn');
+      }
+    } catch (err) {
+      toast('Pega el enlace manualmente en el campo.', 'info');
+    }
+  });
+
+  $('#btn-quick-demo')?.addEventListener('click', () => {
+    setPath('source', 'demo');
+    $$('#source-switch button').forEach((b) => b.classList.toggle('is-active', b.dataset.source === 'demo'));
+    unlockAudio();
+    connectDemo('demo_hex');
+    toast('Modo demo iniciado.', 'ok');
+  });
+
+  $('#btn-quick-voice')?.addEventListener('click', () => {
+    unlockAudio();
+    const ok = tts.speak('Hola, soy HexStream. Así se escucharán los comentarios de tu chat.');
+    if (!ok) toast('Este dispositivo no tiene voces disponibles.', 'warn');
+    else toast('Reproduciendo muestra de voz.', 'info');
+    ok?.then?.((r) => { if (r === 'no-tts') toast('TTS no disponible en este navegador.', 'error'); });
+  });
+
+  /* --- TTS --- */
+  bindSwitch($('#tts-toggle'),
+    () => store.settings.tts.enabled,
+    (next) => {
+      setPath('tts.enabled', next);
+      if (!next) { tts.stop(); toast('Lectura de comentarios desactivada.', 'info'); }
+      else { toast('Lectura de comentarios activada.', 'ok'); pump(); }
+    });
+
+  $('#voice-select')?.addEventListener('change', (e) => {
+    setPath('tts.voiceURI', e.target.value);
+    syncVoiceUI();
+  });
+
+  $('#btn-voice-preview')?.addEventListener('click', () => {
+    unlockAudio();
+    tts.speak('Hola, esta es la voz que leerá los comentarios del chat.', { interrupt: true });
+  });
+
+  $('#btn-test-voice')?.addEventListener('click', () => {
+    unlockAudio();
+    const text = $('#test-input')?.value || 'Prueba de voz';
+    tts.speak(text, { interrupt: true });
+  });
+
+  $('#test-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('#btn-test-voice')?.click(); }
+  });
+
+  bindRange($('#vol-range'),
+    () => store.settings.tts.volume,
+    (v) => { setPath('tts.volume', v / 100, { save: false }); $('#vol-val').textContent = `${Math.round(v)}%`; },
+    () => store.save());
+
+  bindRange($('#pitch-range'),
+    () => store.settings.tts.pitch,
+    (v) => { setPath('tts.pitch', v, { save: false }); $('#pitch-val').textContent = `×${v.toFixed(2)}`; },
+    () => store.save());
+
+  bindRange($('#rate-range'),
+    () => store.settings.tts.rate,
+    (v) => { setPath('tts.rate', v, { save: false }); $('#rate-val').textContent = `×${v.toFixed(2)}`; },
+    () => store.save());
+
+  $('#btn-voice-reset')?.addEventListener('click', () => {
+    setPath('tts.volume', 0.9);
+    setPath('tts.pitch', 1);
+    setPath('tts.rate', 1);
+    syncVoiceUI();
+    toast('Ajustes de voz restablecidos.', 'ok');
+  });
+
+  /* --- Filtros --- */
+  bindSwitch($('#spam-toggle'), () => store.settings.filters.spam, (n) => setPath('filters.spam', n));
+  bindSwitch($('#emoji-toggle'), () => store.settings.filters.collapseEmoji, (n) => setPath('filters.collapseEmoji', n));
+  bindSwitch($('#link-toggle'), () => store.settings.filters.blockLinks, (n) => setPath('filters.blockLinks', n));
+  bindSwitch($('#caps-toggle'), () => store.settings.filters.skipCaps, (n) => setPath('filters.skipCaps', n));
+
+  bindRange($('#minlen-range'),
+    () => store.settings.filters.minLength,
+    (v) => { setPath('filters.minLength', v, { save: false }); $('#minlen-val').textContent = String(v); },
+    () => store.save());
+
+  bindRange($('#maxq-range'),
+    () => store.settings.filters.maxQueue,
+    (v) => { setPath('filters.maxQueue', v, { save: false }); $('#maxq-val').textContent = String(v); },
+    () => store.save());
+
+  $('#blocked-input')?.addEventListener('change', (e) => {
+    const words = e.target.value.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);
+    setPath('filters.blockedWords', words);
+    toast(`${words.length} palabra(s) bloqueada(s).`, 'ok');
+  });
+
+  /* --- Rangos y sonidos personalizados --- */
+  bindGiftRanges();
+
+  /* --- Reglas de alerta --- */
+  $$('.rule').forEach((rule) => {
+    const kind = rule.dataset.kind;
+    const sw = rule.querySelector('.switch');
+    sw?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = !store.settings.alerts[kind].enabled;
+      setPath(`alerts.${kind}.enabled`, next);
+      rule.dataset.enabled = String(next);
+      sw.setAttribute('aria-checked', String(next));
+      unlockAudio();
+    });
+
+    rule.querySelector('.rule-head')?.addEventListener('click', (e) => {
+      if (e.target.closest('.switch')) return;
+      rule.classList.toggle('is-open');
+    });
+  });
+
+  ['gift', 'share', 'follow'].forEach((kind) => {
+    $(`#tpl-${kind}`)?.addEventListener('input', (e) => {
+      setPath(`alerts.${kind}.template`, e.target.value, { save: false });
+    });
+    $(`#tpl-${kind}`)?.addEventListener('change', () => store.save());
+
+    $(`#sound-${kind}`)?.addEventListener('change', (e) => {
+      setPath(`alerts.${kind}.sound`, e.target.value);
+      unlockAudio();
+      playSound(e.target.value);
+    });
+
+    $(`[data-preview-sound="${kind}"]`)?.addEventListener('click', () => {
+      unlockAudio();
+      const sel = $(`#sound-${kind}`);
+      const sound = sel ? sel.value : kind;
+      playSound(sound);
+      toast(SOUNDS[sound]?.label || 'Sonido', 'info', 1600);
+    });
+
+    $(`[data-test-alert="${kind}"]`)?.addEventListener('click', () => {
+      const user = { gift: 'María_Streamer', share: 'Pedro_99', follow: 'Luis_Gamer' }[kind];
+      addAlert(kind, { user, giftName: 'Rosa', count: 3, coins: 3 });
+    });
+  });
+
+  $('#coins-gift')?.addEventListener('change', (e) => {
+    setPath('alerts.gift.minCoins', Math.max(0, Number(e.target.value) || 0));
+  });
+
+  // Chips de variables → insertan en la plantilla
+  $$('.chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const targetId = chip.parentElement.dataset.for;
+      const input = document.getElementById(targetId);
+      if (!input) return;
+      const v = chip.dataset.var;
+      const kind = targetId.replace('tpl-', '');
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      input.value = input.value.slice(0, start) + v + input.value.slice(end);
+      input.focus();
+      input.setSelectionRange(start + v.length, start + v.length);
+      setPath(`alerts.${kind}.template`, input.value);
+    });
+  });
+
+  bindRange($('#alert-vol'),
+    () => store.settings.alerts.volume,
+    (v) => {
+      setPath('alerts.volume', v / 100, { save: false });
+      $('#alert-vol-val').textContent = `${Math.round(v)}%`;
+      unlockAudio();
+      playSound('chime');
+    },
+    () => store.save());
+
+  bindSwitch($('#onscreen-toggle'), () => store.settings.alerts.onScreen, (n) => setPath('alerts.onScreen', n));
+  bindSwitch($('#cooldown-toggle'), () => store.settings.alerts.cooldown, (n) => setPath('alerts.cooldown', n));
+
+  $('#btn-test-all')?.addEventListener('click', () => {
+    unlockAudio();
+    ['gift', 'share', 'follow'].forEach((k, i) => {
+      setTimeout(() => {
+        addAlert(k, { user: 'HexStream', giftName: 'Rosa', count: 1, coins: 1 });
+      }, i * 1500);
+    });
+  });
+
+  /* --- Cola --- */
+  $$('.filter-tabs button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.dataset.filter;
+      $$('.filter-tabs button').forEach((b) => b.classList.toggle('is-active', b === btn));
+      renderQueue(true);
+    });
+  });
+
+  $('#btn-pause')?.addEventListener('click', togglePause);
+  $('#fab-pause')?.addEventListener('click', togglePause);
+  $('#btn-skip')?.addEventListener('click', () => { skipCurrent(); toast('Mensaje saltado.', 'info', 1800); });
+  $('#fab-skip')?.addEventListener('click', () => { skipCurrent(); toast('Mensaje saltado.', 'info', 1800); });
+  $('#fab-scroll')?.addEventListener('click', () => goto('queue'));
+
+  $('#queue-list')?.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      e.stopPropagation();
+      removeItem(del.dataset.del);
+      renderQueue(true);
+      return;
+    }
+    const item = e.target.closest('.q-item');
+    if (item && item.dataset.id) {
+      const it = getItems().find((x) => x.id === item.dataset.id);
+      if (it && (it.status === 'skipped' || it.status === 'muted' || it.status === 'read')) {
+        rerun(it.id);
+        if (it.kind !== 'comment') toast('Repitiendo aviso.', 'info', 1500);
+      }
+    }
+  });
+
+  $('#btn-clear-read')?.addEventListener('click', () => { clearRead(); renderQueue(true); toast('Leídos eliminados.', 'ok'); });
+  $('#btn-clear-all')?.addEventListener('click', () => { clearAll(); renderQueue(true); toast('Cola vaciada.', 'ok'); });
+
+  /* --- Ajustes --- */
+  $('#btn-settings')?.addEventListener('click', () => {
+    const input = $('#bridge-input');
+    if (input && !input.value) {
+      const suggestion = suggestBridgeUrl();
+      if (suggestion) {
+        input.value = suggestion;
+        input.dataset.suggested = '1';
+        input.select();
+      }
+    }
+    openModal('modal-settings');
+  });
+  $$('[data-close-modal]').forEach((el) => {
+    el.addEventListener('click', () => closeModal(el.closest('.modal')));
+  });
+  $$('.modal').forEach((modal) => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal(modal);
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $$('.modal:not([hidden])').forEach((m) => closeModal(m));
+  });
+
+  bindSwitch($('#wake-toggle'), () => store.settings.ui.wakeLock, async (n) => {
+    setPath('ui.wakeLock', n);
+    if (n) await requestWakeLock();
+    else await releaseWakeLock();
+  });
+
+  bindSwitch($('#eco-toggle'), () => store.settings.ui.eco, (n) => {
+    setPath('ui.eco', n);
+    toast(n ? 'Modo ahorro activado.' : 'Modo ahorro desactivado.', 'ok');
+  });
+
+  bindSwitch($('#haptic-toggle'), () => store.settings.alerts.haptics, (n) => setPath('alerts.haptics', n));
+  bindSwitch($('#demo-alerts-toggle'), () => store.settings.demo.alerts, (n) => setPath('demo.alerts', n));
+
+  $('#demo-speed')?.addEventListener('change', (e) => {
+    setPath('demo.speed', e.target.value);
+    if (store.runtime.conn === 'demo') {
+      connectDemo(store.runtime.room);
+      toast('Ritmo de la demo actualizado.', 'info');
+    }
+  });
+
+  $('#btn-demo-start')?.addEventListener('click', () => {
+    closeModal('modal-settings');
+    setPath('source', 'demo');
+    $$('#source-switch button').forEach((b) => b.classList.toggle('is-active', b.dataset.source === 'demo'));
+    unlockAudio();
+    connectDemo('demo_hex');
+    goto('panel');
+    toast('Sesión de prueba iniciada.', 'ok');
+  });
+
+  $('#bridge-input')?.addEventListener('input', (e) => {
+    if (e.target.dataset.suggested) delete e.target.dataset.suggested;
+  });
+
+  $('#bridge-input')?.addEventListener('change', (e) => {
+    delete e.target.dataset.suggested;
+    setPath('bridgeUrl', e.target.value.trim());
+  });
+
+  $('#btn-bridge-test')?.addEventListener('click', async () => {
+    const url = $('#bridge-input')?.value.trim() || store.settings.bridgeUrl;
+    setPath('bridgeUrl', url);
+    const status = $('#bridge-status');
+    if (status) status.textContent = 'Probando…';
+    const ok = await testBridge(url);
+    if (status) status.textContent = ok ? `Conectado${ok.room ? ` · @${ok.room}` : ''}` : 'Sin respuesta';
+    const checkBridge = $('#check-bridge');
+    if (checkBridge) checkBridge.textContent = ok ? 'Conectado' : 'Sin respuesta';
+    toast(ok ? 'Puente disponible.' : 'No se pudo contactar con el puente.', ok ? 'ok' : 'warn');
+  });
+
+  $('#btn-floating')?.addEventListener('click', () => openModal('modal-help'));
+
+  $('#btn-install')?.addEventListener('click', async () => {
+    if (window.__hexInstallPrompt) {
+      window.__hexInstallPrompt.prompt();
+      const choice = await window.__hexInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') toast('Instalando HexStream…', 'ok');
+      window.__hexInstallPrompt = null;
+      return;
+    }
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+      toast('Ya estás usando HexStream como aplicación.', 'ok');
+      return;
+    }
+    toast('Abre el menú ⋮ de Chrome y elige «Instalar aplicación».', 'info', 5200);
+  });
+
+  $('#btn-reset')?.addEventListener('click', () => {
+    store.reset();
+    disconnect();
+    tts.stop();
+    clearAll();
+    syncAll();
+    renderQueue(true);
+    toast('Ajustes restablecidos.', 'ok');
+  });
+
+  /* --- Reacciones del store --- */
+  store.on('conn', () => { updateConnUI(); syncPauseUI(); });
+  store.on('queue:change', () => { renderQueue(); });
+  store.on('stats', () => updateMetrics());
+  store.on('viewers', () => updateMetrics());
+  store.on('paused', () => syncPauseUI());
+  store.on('voices', () => syncVoiceUI());
+  store.on('alert', ({ kind, display }) => showAlertCard(kind, display));
+  store.on('filtered', ({ item, reason }) => {
+    if (reason === 'enlace' || reason === 'palabra bloqueada') {
+      /* silencioso para no saturar */
+    }
+  });
+  store.on('conn:error', ({ message }) => {
+    if (message) toast(message, 'warn', 5200);
+  });
+  store.on('bridge', (b) => {
+    const ev = $('#bridge-events');
+    if (ev) ev.textContent = String(b.events);
+    const ping = $('#bridge-ping');
+    if (ping && b.ping) ping.textContent = `${Math.max(0, Math.round((Date.now() - b.ping) / 1000))} s`;
+    const status = $('#bridge-status');
+    if (status) {
+      status.textContent = b.state === 'open' ? 'Conectado' : b.state === 'connecting' ? 'Conectando…' : b.state === 'error' ? 'Error' : 'Desconectado';
+    }
+  });
+  store.on('system', (txt) => { if (txt) toast(txt, 'info'); });
+
+  /* --- Visibilidad: re-adquirir wake lock y pausar pintado --- */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && store.settings.ui.wakeLock && !wakeLock) requestWakeLock();
+  });
+
+  /* --- PWA --- */
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    window.__hexInstallPrompt = e;
+    const hint = $('#install-hint');
+    if (hint) hint.textContent = 'Pulsa «Instalar HexStream en Android» para añadirlo a tu pantalla de inicio.';
+  });
+
+  window.addEventListener('appinstalled', () => {
+    toast('HexStream instalado.', 'ok');
+  });
+}
+
+function togglePause() {
+  const next = !store.runtime.paused;
+  setPaused(next);
+  unlockAudio();
+  toast(next ? 'Voz en pausa. Las alertas siguen sonando.' : 'Voz reanudada.', next ? 'warn' : 'ok', 2400);
+}
+
+/* ============================================================
+   Prueba del puente
+   ============================================================ */
+
+export async function testBridge(baseUrl) {
+  if (!baseUrl) return false;
+  try {
+    const url = new URL(baseUrl);
+    const httpUrl = new URL(url.toString());
+    httpUrl.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+    httpUrl.pathname = '/health';
+    httpUrl.search = '';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const res = await fetch(httpUrl.toString(), { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => ({}));
+    return { room: data.lastRoom || null, ok: true };
+  } catch (e) {
+    // Si el health no existe, probamos WebSocket directo
+    return new Promise((resolve) => {
+      let settled = false;
+      let ws;
+      try {
+        ws = new WebSocket(baseUrl.replace(/\/$/, '') + '?room=__probe__');
+      } catch (err) {
+        resolve(false);
+        return;
+      }
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        try { ws.close(); } catch (err) { /* noop */ }
+        resolve(val);
+      };
+      ws.addEventListener('open', () => done({ room: null, ok: true }));
+      ws.addEventListener('error', () => done(false));
+      setTimeout(() => done(false), 4000);
+    });
+  }
+}
+
+/* ============================================================
+   Sincronización global
+   ============================================================ */
+
+export function syncAll() {
+  $$('#source-switch button').forEach((b) => b.classList.toggle('is-active', b.dataset.source === store.settings.source));
+  const roomInput = $('#room-input');
+  if (roomInput && document.activeElement !== roomInput) roomInput.value = store.settings.room || '';
+  syncSwitches();
+  syncVoiceUI();
+  renderGiftRanges();
+  syncPauseUI();
+  updateConnUI();
+  updateMetrics();
+  renderQueue(true);
+  const checkBridge = $('#check-bridge');
+  if (checkBridge) checkBridge.textContent = store.settings.bridgeUrl ? 'Configurado' : 'Sin configurar';
+
+  const bridgeInput = $('#bridge-input');
+  if (bridgeInput && !store.settings.bridgeUrl) {
+    const suggestion = suggestBridgeUrl();
+    bridgeInput.placeholder = suggestion || 'wss://tu-tunel.trycloudflare.com';
+  }
+}
+
+export function startUptimeTicker() {
+  clearInterval(uptimeTimer);
+  uptimeTimer = setInterval(() => {
+    if (store.runtime.startedAt) {
+      const el = $('#metric-uptime');
+      if (el) el.textContent = formatUptime(Date.now() - store.runtime.startedAt);
+      const ping = $('#bridge-ping');
+      if (ping && store.runtime.bridge.ping) {
+        ping.textContent = `${Math.max(0, Math.round((Date.now() - store.runtime.bridge.ping) / 1000))} s`;
+      }
+    }
+    if (currentView === 'queue' || currentView === 'panel') {
+      const key = getItems().map((i) => i.id + i.status).join('');
+      if (key === lastRenderKey || key === '') { /* nada */ }
+      else renderQueue();
+    }
+  }, 1000);
+}
+
+export { $, $$ };
