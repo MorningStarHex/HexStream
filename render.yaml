@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: hexstream-bridge
+    env: node
+    plan: free
+    buildCommand: npm install --prefix bridge
+    startCommand: node bridge/server.mjs
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: NODE_VERSION
+        value: 20

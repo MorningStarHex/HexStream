@@ -38,9 +38,21 @@ public class HexstreamTtsPlugin extends Plugin {
         });
     }
 
+    private boolean waitForInit() {
+        if (initialized && tts != null) return true;
+        try {
+            int attempts = 0;
+            while ((!initialized || tts == null) && attempts < 12) {
+                Thread.sleep(100);
+                attempts++;
+            }
+        } catch (InterruptedException ignored) {}
+        return initialized && tts != null;
+    }
+
     @com.getcapacitor.PluginMethod
     public void getVoices(PluginCall call) {
-        if (!initialized || tts == null) {
+        if (!waitForInit()) {
             call.reject("El motor de texto a voz de Android no está listo");
             return;
         }
@@ -64,7 +76,7 @@ public class HexstreamTtsPlugin extends Plugin {
 
     @com.getcapacitor.PluginMethod
     public void speak(PluginCall call) {
-        if (!initialized || tts == null) {
+        if (!waitForInit()) {
             call.reject("El motor de texto a voz de Android no está listo");
             return;
         }

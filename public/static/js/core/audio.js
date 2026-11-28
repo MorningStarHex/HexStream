@@ -5,7 +5,7 @@
    ============================================================ */
 
 import { store } from './store.js';
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, Capacitor } from '@capacitor/core';
 
 const NativeTts = registerPlugin('HexstreamTts');
 
@@ -14,6 +14,16 @@ const SpeechRecognitionCtor = null; // reservado: no usamos micrófono
 /* ============================================================
    1) Motor TTS
    ============================================================ */
+
+
+export function isNativePlatform() {
+  return typeof Capacitor !== 'undefined' && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform();
+}
+
+export function isTtsSupported() {
+  if (isNativePlatform()) return true;
+  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+}
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 
@@ -28,10 +38,12 @@ export const tts = {
   _token: 0,
 
   init() {
-    this.ready = !!synth;
-    this.loadNativeVoices();
-    setTimeout(() => this.loadNativeVoices(), 500);
-    setTimeout(() => this.loadNativeVoices(), 1800);
+    this.ready = isNativePlatform() || !!synth;
+    if (isNativePlatform()) {
+      this.nativeAvailable = true;
+      this.loadNativeVoices();
+      [300, 800, 1800, 3500].forEach((ms) => setTimeout(() => this.loadNativeVoices(), ms));
+    }
     if (!synth) return true;
     const refresh = () => this.loadVoices({ silent: false });
     refresh();
@@ -48,7 +60,8 @@ export const tts = {
       const result = await NativeTts.getVoices();
       const voices = Array.isArray(result?.voices) ? result.voices : [];
       this.nativeVoices = voices;
-      this.nativeAvailable = !!result?.available;
+      this.nativeAvailable = true;
+      this.ready = true;
       if (voices.length) {
         this.voices = voices;
         this.spanish = voices.filter((v) => /^es(-|_|$)/i.test(v.lang || ''));
@@ -57,7 +70,10 @@ export const tts = {
         store.emit('voices', { all: this.voices, spanish: this.spanish });
       }
     } catch (e) {
-      this.nativeAvailable = false;
+      if (isNativePlatform()) {
+        this.nativeAvailable = true;
+        this.ready = true;
+      }
     }
     return this.nativeVoices;
   },

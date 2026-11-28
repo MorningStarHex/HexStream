@@ -4,7 +4,7 @@
    ============================================================ */
 
 import { store } from './core/store.js';
-import { tts, unlockAudio } from './core/audio.js';
+import { tts, unlockAudio, isTtsSupported } from './core/audio.js';
 import { bindUI, syncAll, goto, startUptimeTicker, toast } from './ui.js';
 
 function boot() {
@@ -38,7 +38,7 @@ function boot() {
   }
 
   // Aviso si el navegador no soporta TTS
-  if (!('speechSynthesis' in window)) {
+  if (!isTtsSupported()) {
     toast('Este navegador no soporta lectura por voz. Usa Chrome en Android.', 'error', 7000);
   }
 
