@@ -55,7 +55,13 @@
 
 * { box-sizing: border-box; }
 
-html, body { height: 100%; }
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
 
 body {
   margin: 0;
@@ -104,10 +110,12 @@ body::after {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
+  box-sizing: border-box;
   min-height: 100vh;
-  padding: 0 16px calc(var(--dock-h) + var(--float-safe) + 10px);
+  padding: 0 16px calc(var(--dock-h) + var(--float-safe) + 12px);
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 @media (min-width: 720px) {
@@ -240,16 +248,18 @@ body::after {
 /* ---------------- Tabs ---------------- */
 
 .tabs {
-  display: flex;
-  gap: 6px;
-  padding: 5px;
-  margin: 2px 0 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  box-sizing: border-box;
+  gap: 5px;
+  padding: 4px;
+  margin: 4px 0 16px;
   border-radius: 16px;
   border: 1px solid var(--line);
-  background: rgba(16, 13, 30, 0.62);
-  backdrop-filter: blur(10px);
-  overflow-x: auto;
-  scrollbar-width: none;
+  background: rgba(16, 13, 30, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .tabs::-webkit-scrollbar { display: none; }
 

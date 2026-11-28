@@ -16,6 +16,14 @@ function boot() {
   bindUI();
   syncAll();
   startUptimeTicker();
+  // Mini animación de entrada / Splash
+  const splash = document.getElementById('splash-intro');
+  if (splash) {
+    const hideSplash = () => splash.classList.add('is-hidden');
+    setTimeout(hideSplash, 1400);
+    splash.addEventListener('click', hideSplash, { once: true });
+  }
+
 
   // Vista desde la URL (?view=queue)
   const params = new URLSearchParams(location.search);

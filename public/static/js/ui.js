@@ -457,6 +457,8 @@ function syncSwitches() {
     '#eco-toggle': store.settings.ui.eco,
     '#demo-alerts-toggle': store.settings.demo.alerts,
     '#tts-toggle': store.settings.tts.enabled,
+    '#panel-tts-toggle': store.settings.tts.enabled,
+    '#panel-alerts-toggle': store.settings.alerts.enabled !== false,
   };
   for (const [sel, val] of Object.entries(map)) {
     const el = $(sel);
@@ -969,6 +971,28 @@ export function bindUI() {
     else toast('Reproduciendo muestra de voz.', 'info');
     ok?.then?.((r) => { if (r === 'no-tts') toast('TTS no disponible en este navegador.', 'error'); });
   });
+
+  $('#btn-quick-sounds')?.addEventListener('click', () => {
+    unlockAudio();
+    openSoundModal('gifts', 'myinstants');
+  });
+
+  bindSwitch($('#panel-tts-toggle'),
+    () => store.settings.tts.enabled,
+    (next) => {
+      setPath('tts.enabled', next);
+      const ttsToggle = $('#tts-toggle');
+      if (ttsToggle) ttsToggle.setAttribute('aria-checked', String(next));
+      if (!next) { tts.stop(); toast('Lectura de comentarios desactivada.', 'info'); }
+      else { toast('Lectura de comentarios activada.', 'ok'); pump(); }
+    });
+
+  bindSwitch($('#panel-alerts-toggle'),
+    () => store.settings.alerts.enabled !== false,
+    (next) => {
+      setPath('alerts.enabled', next);
+      toast(next ? 'Alertas de sonido activadas.' : 'Alertas de sonido silenciadas.', 'info');
+    });
 
   /* --- TTS --- */
   bindSwitch($('#tts-toggle'),

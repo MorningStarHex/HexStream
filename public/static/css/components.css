@@ -1584,3 +1584,130 @@ body.eco .btn-neon::after { display: none; }
   color: #64748b;
   font-size: 13px;
 }
+
+/* ---------------- Splash Intro Animation ---------------- */
+.splash-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #1b0f3c 0%, #06050d 75%);
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s;
+  pointer-events: all;
+}
+.splash-intro.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.splash-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: splash-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.splash-logo-wrap {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  display: grid;
+  place-items: center;
+}
+.splash-logo {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  filter: drop-shadow(0 0 25px rgba(217, 70, 239, 0.85)) drop-shadow(0 0 45px rgba(56, 189, 248, 0.6));
+  animation: splash-pulse 1.8s ease-in-out infinite alternate;
+}
+.splash-glow {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(217, 70, 239, 0.5) 0%, rgba(56, 189, 248, 0.35) 45%, transparent 70%);
+  filter: blur(18px);
+  z-index: 1;
+}
+.splash-title {
+  margin: 16px 0 2px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(100deg, #ffffff 10%, #f0abfc 45%, #38bdf8 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(217, 70, 239, 0.45));
+}
+.splash-tagline {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #a78bfa;
+}
+
+@keyframes splash-in {
+  0% { transform: scale(0.7) translateY(14px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes splash-pulse {
+  0% { transform: scale(0.96); }
+  100% { transform: scale(1.04); }
+}
+
+/* ---------------- Feature Cards (TikOps / Cryam Style) ---------------- */
+.feature-card {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(20, 16, 38, 0.72) 0%, rgba(11, 9, 22, 0.78) 100%);
+  transition: all 0.25s var(--ease);
+}
+.feature-card:hover {
+  border-color: rgba(139, 92, 246, 0.25);
+  box-shadow: 0 8px 24px -12px rgba(124, 58, 237, 0.4);
+}
+.feature-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.feature-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  text-align: left;
+}
+.feature-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+.feature-card-title svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.feature-card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
