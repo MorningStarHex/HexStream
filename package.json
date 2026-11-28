@@ -11,6 +11,7 @@
     "cap:open": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
     "@hono/node-server": "^1.19.0",
     "hono": "^4.7.0"
   },
