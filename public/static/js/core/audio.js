@@ -5,6 +5,9 @@
    ============================================================ */
 
 import { store } from './store.js';
+import { registerPlugin } from '@capacitor/core';
+
+const NativeTts = registerPlugin('HexstreamTts');
 
 const SpeechRecognitionCtor = null; // reservado: no usamos micrófono
 
@@ -19,12 +22,17 @@ export const tts = {
   voices: [],
   spanish: [],
   current: null,
+  nativeAvailable: false,
+  nativeVoices: [],
   _watchdog: 0,
   _token: 0,
 
   init() {
-    if (!synth) return false;
-    this.ready = true;
+    this.ready = !!synth;
+    this.loadNativeVoices();
+    setTimeout(() => this.loadNativeVoices(), 500);
+    setTimeout(() => this.loadNativeVoices(), 1800);
+    if (!synth) return true;
     const refresh = () => this.loadVoices({ silent: false });
     refresh();
     if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', refresh);
@@ -33,6 +41,25 @@ export const tts = {
     setTimeout(() => this.loadVoices({ silent: false }), 350);
     setTimeout(() => this.loadVoices({ silent: false }), 1400);
     return true;
+  },
+
+  async loadNativeVoices() {
+    try {
+      const result = await NativeTts.getVoices();
+      const voices = Array.isArray(result?.voices) ? result.voices : [];
+      this.nativeVoices = voices;
+      this.nativeAvailable = !!result?.available;
+      if (voices.length) {
+        this.voices = voices;
+        this.spanish = voices.filter((v) => /^es(-|_|$)/i.test(v.lang || ''));
+        if (!this.spanish.length) this.spanish = voices;
+        store.runtime.voices = this.voices;
+        store.emit('voices', { all: this.voices, spanish: this.spanish });
+      }
+    } catch (e) {
+      this.nativeAvailable = false;
+    }
+    return this.nativeVoices;
   },
 
   /**
@@ -90,11 +117,34 @@ export const tts = {
    * disparan onend.
    */
   speak(text, { interrupt = false } = {}) {
-    if (!synth || !text) return Promise.resolve('no-tts');
+    if (!text) return Promise.resolve('empty');
     if (interrupt) this.stop();
 
     const token = ++this._token;
     const voice = this.pickVoice();
+    if (this.nativeAvailable) {
+      this.current = { native: true };
+      store.emit('speak:start', { text });
+      return NativeTts.speak({
+        text,
+        voiceURI: voice?.voiceURI || null,
+        lang: voice?.lang || 'es-MX',
+        volume: store.settings.tts.volume,
+        pitch: store.settings.tts.pitch,
+        rate: store.settings.tts.rate,
+      }).then(() => {
+        if (token === this._token) {
+          this.current = null;
+          store.runtime.unlocked = true;
+          store.emit('speak:end', { reason: 'end' });
+        }
+        return 'end';
+      }).catch(() => {
+        if (token === this._token) this.current = null;
+        return 'error';
+      });
+    }
+    if (!synth) return Promise.resolve('no-tts');
     const utter = new SpeechSynthesisUtterance(text);
     utter.voice = voice || null;
     utter.lang = (voice && voice.lang) || 'es-MX';
@@ -141,6 +191,7 @@ export const tts = {
   stop() {
     this._token += 1;
     clearTimeout(this._watchdog);
+    if (this.nativeAvailable) NativeTts.stop().catch(() => {});
     if (!synth) return;
     try {
       synth.cancel();
