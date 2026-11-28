@@ -1,0 +1,38 @@
+name: Build HexStream APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Compilar interfaz web
+        run: npm run build
+      - name: Sincronizar Android
+        run: npx cap sync android
+      - name: Compilar APK debug
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hexstream-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
