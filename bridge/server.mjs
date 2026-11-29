@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * HexStream Bridge · puente TikTok Live → WebSocket
+ * HexStream Bridge · Servidor WebSocket + HTTP para TikTok Live
  * ------------------------------------------------------------
- * Recibe eventos públicos de un Live con TikTok-Live-Connector
- * (sin iniciar sesión) y los reenvía a la app HexStream por WebSocket.
+ * Conecta con TikTok-Live-Connector usando únicamente el @usuario público
+ * y retransmite eventos en tiempo real (espectadores, comentarios, regalos y seguidores)
+ * hacia la app HexStream vía WebSocket.
  *
- *   node bridge/server.mjs
- *   node bridge/server.mjs --port 8787 --demo
- *
- * La app se conecta a:  ws://<ip-de-este-equipo>:8787/?room=@usuario
- * Endpoint de salud:    http://<ip-de-este-equipo>:8787/health
+ *   node server.mjs
+ *   node server.mjs --port 8787
+ *   node server.mjs --demo
  */
 
 import http from 'node:http';
@@ -26,7 +25,7 @@ const PORT = Number(getArg('port', process.env.PORT || 8787));
 const HOST = getArg('host', process.env.HOST || '0.0.0.0');
 const DEMO = hasFlag('demo');
 const BRIDGE_KEY = process.env.BRIDGE_KEY || getArg('key', '');
-const TTL_MS = 3 * 60 * 1000; // cierra sesiones huérfanas
+const TTL_MS = 3 * 60 * 1000; // Cierra sesiones sin clientes activos
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -34,53 +33,119 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
    Estado global
    ============================================================ */
 
-const state = {
+export const state = {
   lastRoom: null,
-  sessions: new Map(), // room -> { conn, clients:Set, startedAt, events, demo:boolean }
+  sessions: new Map(), // room -> { conn, clients: Set, startedAt, events, demo, isLive, viewers, title }
   totalEvents: 0,
 };
 
+export function normalizeRoom(raw) {
+  if (!raw) return '';
+  let v = String(raw).trim();
+  try { v = decodeURIComponent(v); } catch (e) {}
+  const m = v.match(/tiktok\.com\/@([A-Za-z0-9._]+)/i) ||
+            v.match(/tiktok\.com\/([A-Za-z0-9._]+)\/live/i) ||
+            v.match(/@([A-Za-z0-9._]+)/i);
+  if (m) v = m[1];
+  else {
+    v = v.replace(/^https?:\/\//i, '').replace(/^(www|m|vm)\./i, '').replace(/^tiktok\.com\/?/i, '');
+    v = v.split(/[?#/]/)[0];
+  }
+  return v.trim().replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '');
+}
+
+export function describeError(err) {
+  const msg = String(err?.message || err || 'error desconocido');
+  if (/Failed to retrieve Room ID|user is not live|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg)) {
+    return 'Ese usuario no está en directo ahora mismo.';
+  }
+  if (/not found|InvalidUniqueId/i.test(msg)) {
+    return 'No se encontró ese usuario o su perfil es privado.';
+  }
+  if (/premium|api key|signature/i.test(msg)) {
+    return 'TikTok rechazó la firma del WebSocket. Reintentando...';
+  }
+  if (/ENOTFOUND|EAI_AGAIN|fetch failed/i.test(msg)) {
+    return 'Sin conexión con los servidores de TikTok.';
+  }
+  return msg;
+}
+
 /* ============================================================
-   Servidor HTTP (salud + info)
+   Servidor HTTP (Health check + Status para la app)
    ============================================================ */
 
-const server = http.createServer((req, res) => {
+export const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'content-type');
   if (req.method === 'OPTIONS') {
     res.writeHead(204).end();
     return;
   }
 
+  // 1. Health check (para Render.com y verificaciones)
   if (url.pathname === '/health') {
-    res.writeHead(200, { 'content-type': 'application/json' });
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
       ok: true,
       service: 'hexstream-bridge',
-      version: '1.0.0',
+      version: '1.2.0',
       demo: DEMO,
+      status: 'healthy',
       lastRoom: state.lastRoom,
-      sessions: [...state.sessions.keys()],
-      clients: [...state.sessions.values()].reduce((n, s) => n + s.clients.size, 0),
+      sessionsCount: state.sessions.size,
+      activeClients: [...state.sessions.values()].reduce((n, s) => n + s.clients.size, 0),
       totalEvents: state.totalEvents,
       uptime: Math.round(process.uptime()),
     }));
     return;
   }
 
+  // 2. Consulta de estado del Live por HTTP: /status?room=@usuario
+  if (url.pathname === '/status') {
+    const room = normalizeRoom(url.searchParams.get('room'));
+    if (!room) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Falta parámetro ?room=@usuario' }));
+      return;
+    }
+    const session = state.sessions.get(room);
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      ok: true,
+      room,
+      live: Boolean(session?.isLive),
+      viewers: session?.viewers ?? null,
+      title: session?.title ?? null,
+      events: session?.events ?? 0,
+      startedAt: session?.startedAt ?? null,
+    }));
+    return;
+  }
+
+  // 3. Página de inicio informativa
   if (url.pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><meta charset="utf-8">
+    res.end(`<!doctype html><html lang="es"><meta charset="utf-8">
       <title>HexStream Bridge</title>
-      <body style="font-family:system-ui;background:#0a0817;color:#eee;padding:32px;line-height:1.6">
-      <h1 style="color:#e879f9">HexStream Bridge</h1>
-      <p>Puente activo en el puerto <b>${PORT}</b>${DEMO ? ' · <b>modo demo</b>' : ''}.</p>
-      <p>Abre HexStream y pon esta dirección en <b>Ajustes → Dirección del puente</b>:</p>
-      <pre style="background:#16122a;padding:14px;border-radius:10px">ws://${req.headers.host || 'localhost:' + PORT}</pre>
-      <p>Salud: <a style="color:#38bdf8" href="/health">/health</a></p>
-      </body>`);
+      <body style="font-family:system-ui,-apple-system,sans-serif;background:#06050d;color:#f4f1ff;padding:36px;line-height:1.6">
+      <div style="max-width:540px;margin:0 auto;background:#100d1e;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:28px">
+        <h1 style="color:#e879f9;margin-top:0;display:flex;align-items:center;gap:10px">
+          <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#4ade80"></span>
+          HexStream Bridge Activo
+        </h1>
+        <p>Servidor en la nube para sincronizar eventos públicos de TikTok Live.</p>
+        <div style="background:#18132d;padding:12px 16px;border-radius:10px;font-family:monospace;color:#38bdf8;font-size:14px;word-break:break-all">
+          wss://${req.headers.host || 'localhost:' + PORT}
+        </div>
+        <p style="margin-top:20px;font-size:13px;color:#94a3b8">
+          Estado: <a style="color:#a855f7" href="/health">/health</a> · Sesiones activas: <b>${state.sessions.size}</b>
+        </p>
+      </div>
+      </body></html>`);
     return;
   }
 
@@ -89,28 +154,19 @@ const server = http.createServer((req, res) => {
 });
 
 /* ============================================================
-   WebSocket
+   WebSocket Server
    ============================================================ */
 
-const wss = new WebSocketServer({ server, path: undefined });
+export const wss = new WebSocketServer({ server });
 
 function send(client, obj) {
-  if (client.readyState === 1) {
+  if (client.readyState === 1) { // OPEN
     try { client.send(JSON.stringify(obj)); } catch (e) { /* noop */ }
   }
 }
 
-function broadcast(session, obj) {
+export function broadcast(session, obj) {
   for (const client of session.clients) send(client, obj);
-}
-
-function normalizeRoom(raw) {
-  if (!raw) return '';
-  let v = String(raw).trim();
-  const m = v.match(/tiktok\.com\/@([A-Za-z0-9._]+)/i);
-  if (m) v = m[1];
-  v = v.replace(/^@+/, '').split(/[?#/]/)[0];
-  return v.replace(/[^A-Za-z0-9._]/g, '');
 }
 
 wss.on('connection', (client, req) => {
@@ -130,28 +186,52 @@ wss.on('connection', (client, req) => {
     return;
   }
 
-  log(`cliente conectado · room=${room}`);
+  log(`cliente conectado · room=@${room}`);
 
   let session = state.sessions.get(room);
-  if (!session) {
-    session = { room, clients: new Set(), startedAt: Date.now(), events: 0, demo: DEMO, conn: null };
+  const isNew = !session;
+  if (isNew) {
+    session = {
+      room,
+      clients: new Set(),
+      startedAt: Date.now(),
+      events: 0,
+      demo: DEMO,
+      isLive: false,
+      conn: null,
+      viewers: null,
+      title: null,
+    };
     state.sessions.set(room, session);
-    startSession(session).catch((err) => {
-      log('error al iniciar sesión:', err.message);
-      broadcast(session, { type: 'error', message: err.message });
-    });
   }
 
   session.clients.add(client);
   state.lastRoom = room;
 
+  // Notificar al cliente que el socket abrió y está buscando la sala
   send(client, {
-    type: 'hello',
+    type: 'status',
+    status: 'connecting',
     room,
     demo: session.demo,
-    viewers: session.viewers ?? null,
-    startedAt: session.startedAt,
+    message: 'Buscando sala del Live en TikTok…',
   });
+
+  // Si la sesión ya estaba en vivo previamente, enviar confirmación inmediata
+  if (session.isLive) {
+    send(client, {
+      type: 'connected',
+      room,
+      isLive: true,
+      viewers: session.viewers,
+      title: session.title,
+      startedAt: session.startedAt,
+    });
+  } else if (isNew) {
+    startSession(session).catch((err) => {
+      log(`error en sesión @${room}:`, err.message);
+    });
+  }
 
   client.on('message', (raw) => {
     let msg;
@@ -161,7 +241,7 @@ wss.on('connection', (client, req) => {
 
   client.on('close', () => {
     session.clients.delete(client);
-    log(`cliente desconectado · room=${room} · quedan ${session.clients.size}`);
+    log(`cliente desconectado · room=@${room} · restantes: ${session.clients.size}`);
     if (session.clients.size === 0) {
       setTimeout(() => {
         const s = state.sessions.get(room);
@@ -174,16 +254,23 @@ wss.on('connection', (client, req) => {
 });
 
 /* ============================================================
-   Sesión TikTok
+   Gestión de la sesión de TikTok Live
    ============================================================ */
 
 async function startSession(session) {
   if (session.demo) {
+    session.isLive = true;
+    session.viewers = 150 + Math.floor(Math.random() * 500);
+    broadcast(session, {
+      type: 'connected',
+      room: session.room,
+      isLive: true,
+      viewers: session.viewers,
+      startedAt: session.startedAt,
+    });
     session.demoTimer = setInterval(() => emitDemoEvent(session), 2600);
     session.demoTimer.unref?.();
-    session.viewers = 120 + Math.floor(Math.random() * 700);
-    broadcast(session, { type: 'viewers', count: session.viewers });
-    log(`sesión DEMO iniciada · ${session.room}`);
+    log(`sesión DEMO iniciada · @${session.room}`);
     return;
   }
 
@@ -195,63 +282,86 @@ async function startSession(session) {
       const mod = await import('tiktok-live-connector');
       WebcastPushConnection = mod.WebcastPushConnection;
     } catch (e2) {
-      throw new Error('Falta la dependencia: ejecuta "npm install" dentro de bridge/');
+      log('tiktok-live-connector no disponible');
     }
   }
 
   if (!WebcastPushConnection) {
-    throw new Error('TikTok-Live-Connector no está disponible. Ejecuta "npm install" en bridge/.');
+    const err = 'Librería tiktok-live-connector no disponible. Ejecuta npm install en bridge/.';
+    broadcast(session, { type: 'error', message: err });
+    return;
   }
 
-  const connection = new WebcastPushConnection(session.room, {
-    processInitialData: false,
-    enableExtendedGiftInfo: true,
-    enableWebsocketUpgrade: true,
-    requestPollingIntervalMs: 2000,
-  });
-  session.conn = connection;
+  let connection;
+  try {
+    connection = new WebcastPushConnection(session.room, {
+      processInitialData: false,
+      enableExtendedGiftInfo: true,
+      enableWebsocketUpgrade: true,
+      requestPollingIntervalMs: 2000,
+      clientParams: {
+        app_language: 'es-ES',
+        device_platform: 'web',
+      },
+    });
+  } catch (initErr) {
+    log(`error al instanciar conector: ${initErr.message}`);
+    broadcast(session, { type: 'error', message: describeError(initErr) });
+    return;
+  }
 
+  session.conn = connection;
   wireEvents(session, connection);
 
   try {
     await connection.connect();
+    session.isLive = true;
+    try {
+      const info = connection.roomInfo;
+      session.viewers = info?.viewerCount ?? info?.roomInfo?.user_count ?? null;
+      session.title = info?.title || info?.roomInfo?.title || null;
+    } catch (e) {}
+
+    broadcast(session, {
+      type: 'connected',
+      room: session.room,
+      isLive: true,
+      viewers: session.viewers,
+      title: session.title,
+      startedAt: session.startedAt,
+    });
+    broadcast(session, { type: 'system', text: `Conectado al Live de @${session.room}` });
+    log(`¡Conectado exitosamente al Live de @${session.room}!`);
   } catch (err) {
+    session.isLive = false;
+    const msg = String(err?.message || err);
+    const isNotLive = /Failed to retrieve Room ID|user is not live|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg);
+    if (isNotLive) {
+      log(`@${session.room} no está en directo actualmente.`);
+      broadcast(session, {
+        type: 'waiting',
+        room: session.room,
+        isLive: false,
+        message: 'Esperando que inicies Live en TikTok…',
+      });
+      return;
+    }
+
     const reason = describeError(err);
-    log(`no se pudo conectar a @${session.room}: ${reason}`);
+    log(`error conectando a @${session.room}: ${reason}`);
     broadcast(session, { type: 'error', message: reason });
-    throw new Error(reason);
   }
-
-  try {
-    const info = connection.roomInfo;
-    session.viewers = info?.viewerCount ?? info?.roomInfo?.user_count ?? null;
-    if (session.viewers !== null) broadcast(session, { type: 'viewers', count: session.viewers });
-    const title = info?.title || info?.roomInfo?.title;
-    if (title) broadcast(session, { type: 'system', text: `Live: ${title}` });
-  } catch (e) { /* datos opcionales */ }
-
-  broadcast(session, { type: 'system', text: `Conectado al Live de @${session.room}` });
-  log(`conectado a @${session.room}`);
 }
 
-function stopSession(session) {
+export function stopSession(session) {
   try { session.conn?.disconnect?.(); } catch (e) { /* noop */ }
   if (session.demoTimer) clearInterval(session.demoTimer);
   state.sessions.delete(session.room);
-  log(`sesión cerrada · ${session.room}`);
-}
-
-function describeError(err) {
-  const msg = String(err?.message || err || 'error desconocido');
-  if (/user is not live|offline|not.*live/i.test(msg)) return 'Ese usuario no está en directo ahora mismo.';
-  if (/not found|empty room|no room|InvalidUniqueId/i.test(msg)) return 'No se encontró ese usuario o su Live.';
-  if (/premium|api key|signature/i.test(msg)) return 'TikTok rechazó la firma del WebSocket. Actualiza la librería o usa una red distinta.';
-  if (/ENOTFOUND|EAI_AGAIN|fetch failed/i.test(msg)) return 'Sin conexión a internet desde el puente.';
-  return msg;
+  log(`sesión cerrada · @${session.room}`);
 }
 
 /* ============================================================
-   Normalización de eventos
+   Eventos de TikTok Normalizados
    ============================================================ */
 
 function wireEvents(session, connection) {
@@ -261,6 +371,7 @@ function wireEvents(session, connection) {
     broadcast(session, evt);
   };
 
+  // 1. Comentarios de chat
   connection.on('chat', (data) => {
     push({
       type: 'comment',
@@ -276,8 +387,8 @@ function wireEvents(session, connection) {
     });
   });
 
+  // 2. Regalos recibidos
   connection.on('gift', (data) => {
-    // Los regalos con racha emiten muchos eventos repetidos: solo el último interesa
     if (data.giftType === 1 && !data.repeatEnd) return;
     const coins = data.diamondCount && data.repeatCount
       ? data.diamondCount * data.repeatCount
@@ -293,64 +404,72 @@ function wireEvents(session, connection) {
     });
   });
 
+  // 3. Compartir el Live
   connection.on('social', (data) => {
     if (data.displayType === 'pm_mt_guidance_share' || /share/i.test(data.label || '')) {
       push({ type: 'share', user: data.uniqueId || 'alguien', ts: Date.now() });
     }
   });
 
+  // 4. Nuevos seguidores
   connection.on('follow', (data) => {
     push({ type: 'follow', user: data.uniqueId || 'alguien', ts: Date.now() });
   });
 
-  connection.on('member', (data) => {
-    // Muchos "member" son solo entradas: solo avisamos de seguidores nuevos reales
-    if (data.actionId === 1) return;
-  });
-
+  // 5. Contador de espectadores
   connection.on('roomUser', (data) => {
     const count = data.viewerCount ?? data.topViewers?.length;
     if (typeof count === 'number') {
       session.viewers = count;
-      push({ type: 'viewers', count });
+      push({ type: 'viewers', count, ts: Date.now() });
     }
   });
 
+  // 6. Fin de transmisión
   connection.on('streamEnd', () => {
-    push({ type: 'closed' });
+    session.isLive = false;
+    push({ type: 'closed', message: 'El Live ha finalizado.' });
     stopSession(session);
   });
 
+  // 7. Desconexión temporal
   connection.on('disconnected', () => {
+    session.isLive = false;
     log(`desconectado de @${session.room}`);
-    broadcast(session, { type: 'system', text: 'El puente perdió el Live. Reintentando…' });
+    broadcast(session, {
+      type: 'waiting',
+      room: session.room,
+      message: 'Live desconectado. Esperando que inicies Live en TikTok…',
+    });
   });
 
+  // 8. Error del conector
   connection.on('error', (err) => {
-    log(`error del conector: ${err?.message || err}`);
-    broadcast(session, { type: 'error', message: describeError(err) });
+    log(`error en socket de TikTok: ${err?.message || err}`);
+    const reason = describeError(err);
+    broadcast(session, { type: 'error', message: reason });
   });
 }
 
 /* ============================================================
-   Demostración del propio puente (verificación sin TikTok)
+   Eventos demo locales
    ============================================================ */
 
 const DEMO_USERS = ['maria_streamer', 'pedro_99', 'luis_gamer', 'sofy_neon', 'dani_gg', 'vale_ok'];
 const DEMO_TEXT = [
-  'Hola desde el puente de prueba',
-  'Se escucha perfecto la voz',
-  'Saludos a todos',
-  '¿De qué país nos ven?',
-  'Esto funciona de maravilla',
+  'Hola desde el puente en la nube',
+  'Se escucha nítida la voz TTS',
+  'Saludos a toda la comunidad',
+  '¿De qué país transmites?',
+  '¡Excelente setup de Live!',
 ];
 
 function emitDemoEvent(session) {
   const roll = Math.random();
   const user = DEMO_USERS[Math.floor(Math.random() * DEMO_USERS.length)];
-  if (roll < 0.68) {
+  if (roll < 0.65) {
     broadcast(session, { type: 'comment', user, text: DEMO_TEXT[Math.floor(Math.random() * DEMO_TEXT.length)] });
-  } else if (roll < 0.86) {
+  } else if (roll < 0.85) {
     broadcast(session, { type: 'gift', user, giftName: 'Rosa', count: 1, coins: 1 });
   } else if (roll < 0.95) {
     broadcast(session, { type: 'share', user });
@@ -362,27 +481,17 @@ function emitDemoEvent(session) {
 }
 
 /* ============================================================
-   Arranque
+   Inicio del servidor
    ============================================================ */
 
-server.listen(PORT, HOST, () => {
-  log(`HexStream Bridge escuchando en http://${HOST}:${PORT}${DEMO ? ' (demo)' : ''}`);
-  if (HOST === '0.0.0.0') {
-    import('node:os').then(({ networkInterfaces }) => {
-      const nets = networkInterfaces();
-      for (const name of Object.keys(nets)) {
-        for (const net of nets[name] || []) {
-          if (net.family === 'IPv4' && !net.internal) {
-            log(`  → usa en el móvil: ws://${net.address}:${PORT}`);
-          }
-        }
-      }
-    });
-  }
-});
+if (process.env.NODE_ENV !== 'test' && !hasFlag('no-listen')) {
+  server.listen(PORT, HOST, () => {
+    log(`HexStream Bridge escuchando en http://${HOST}:${PORT}${DEMO ? ' (modo demo)' : ''}`);
+  });
+}
 
 const shutdown = () => {
-  log('cerrando…');
+  log('Cerrando servidor…');
   for (const s of state.sessions.values()) stopSession(s);
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref?.();

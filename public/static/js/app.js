@@ -5,7 +5,7 @@
 
 import { store } from './core/store.js';
 import { tts, unlockAudio, isTtsSupported } from './core/audio.js';
-import { bindUI, syncAll, goto, startUptimeTicker, toast } from './ui.js';
+import { bindUI, syncAll, goto, startUptimeTicker, toast, autoConnectSession } from './ui.js';
 
 function boot() {
   store.load();
@@ -55,6 +55,14 @@ function boot() {
     store.save();
     tts.stop();
   });
+
+  // Auto-conectar al abrir si ya hay un @usuario guardado
+  const savedRoom = (store.settings.room || '').trim().replace(/^@+/, '');
+  if (savedRoom && store.settings.autoConnect !== false) {
+    setTimeout(() => {
+      autoConnectSession(savedRoom);
+    }, 1200);
+  }
 
   // Recuperar el estado "conectado" sólo informativo: nunca re-conectamos solos
   store.emit('boot', store.settings);

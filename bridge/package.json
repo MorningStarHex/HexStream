@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node server.mjs",
     "start:demo": "node server.mjs --demo",
-    "start:port": "node server.mjs --port 8787"
+    "start:port": "node server.mjs --port 8787",
+    "test": "node --test ../test/bridge.test.mjs"
   },
   "dependencies": {
     "tiktok-live-connector": "^2.5.0",

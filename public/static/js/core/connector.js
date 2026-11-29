@@ -23,7 +23,7 @@ function stopNativeLive() {
    El conector NO inicia sesión: solo recibe eventos públicos.
    ============================================================ */
 
-import { store, normalizeRoom } from './store.js';
+import { store, normalizeRoom, getBridgeBaseUrl } from './store.js';
 import { addComment, addAlert, resetQueueOnDisconnect } from './queue.js';
 
 /* ============================================================

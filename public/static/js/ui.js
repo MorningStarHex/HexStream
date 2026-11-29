@@ -380,6 +380,7 @@ function updateConnUI() {
     idle: ['idle', 'Sin conexión'],
     connecting: ['connecting', 'Conectando'],
     waiting: ['connecting', 'Esperando Live'],
+    offline: ['error', 'Sin red'],
     live: ['live', 'En vivo'],
     demo: ['demo', 'Demo'],
     error: ['error', 'Error'],
@@ -443,6 +444,19 @@ function updateConnUI() {
       if (bannerDot) bannerDot.className = 'live-status-dot is-pulsing';
       if (bannerTitle) bannerTitle.textContent = `Conectando con @${escapeHTML(store.runtime.room || '')}…`;
       if (bannerDesc) bannerDesc.textContent = 'Estableciendo enlace con el servidor de TikTok Live.';
+    }
+  } else if (state === 'offline') {
+    if (btnLabel) btnLabel.textContent = 'Reintentar';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-refresh');
+    if (label) label.textContent = 'Sin conexión a internet';
+    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || '')} <span class="live-badge" style="background:#ef4444;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>OFFLINE</span>`;
+    if (meta) meta.textContent = 'Comprueba tu red WiFi o datos. Reintentaremos automáticamente.';
+
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerDot) bannerDot.className = 'live-status-dot';
+      if (bannerTitle) bannerTitle.textContent = 'Sin conexión a internet';
+      if (bannerDesc) bannerDesc.textContent = 'Reconexión automática en espera de red.';
     }
   } else if (state === 'waiting') {
     if (btnLabel) btnLabel.textContent = 'Cancelar espera';
@@ -962,7 +976,7 @@ async function releaseWakeLock() {
 
 export function startSession() {
   unlockAudio();
-  const bridge = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+  const bridge = getBridgeBaseUrl();
   const isNative = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins);
   if (!isNative && store.settings.source === 'bridge' && bridge.startsWith('ws://') && location.protocol === 'https:') {
     toast('Un navegador web seguro bloquea ws:// a red local. En web usa wss:// o abre la app instalada en Android.', 'warn', 7000);
@@ -976,17 +990,28 @@ export function startSession() {
   }
 
   if (!room) {
-    toast('Escribe tu @usuario de TikTok o pega el enlace de tu Live.', 'warn');
+    toast('Escribe tu @usuario de TikTok para sincronizar tu Live.', 'warn');
     $('#room-input')?.focus();
     return;
   }
-  const bridgeUrl = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
-  if (!store.settings.bridgeUrl) {
-    setPath('bridgeUrl', bridgeUrl);
-  }
   setPath('room', room);
   setRoom(room);
-  connectBridge(bridgeUrl, room);
+  connectBridge(bridge, room);
+}
+
+export function autoConnectSession(room) {
+  const cleanRoom = normalizeRoom(room || store.settings.room || '');
+  if (!cleanRoom) return;
+
+  const roomInput = $('#room-input');
+  if (roomInput && !roomInput.value) {
+    roomInput.value = cleanRoom;
+  }
+
+  setPath('room', cleanRoom);
+  setRoom(cleanRoom);
+  const bridge = getBridgeBaseUrl();
+  connectBridge(bridge, cleanRoom, { auto: true });
 }
 
 export function stopSession() {
@@ -996,7 +1021,7 @@ export function stopSession() {
 
 function toggleSession() {
   const state = store.runtime.conn;
-  if (state === 'live' || state === 'demo' || state === 'connecting' || state === 'waiting') stopSession();
+  if (state === 'live' || state === 'demo' || state === 'connecting' || state === 'waiting' || state === 'offline') stopSession();
   else startSession();
 }
 

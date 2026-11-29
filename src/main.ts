@@ -1,3 +1,10 @@
+// Expose Vite environment variables to client modules
+if (typeof window !== 'undefined') {
+  (window as any).__HEXSTREAM_ENV__ = {
+    VITE_BRIDGE_URL: import.meta.env.VITE_BRIDGE_URL || '',
+  };
+}
+
 import head from './shell/head.html?raw'
 import views from './shell/views.html?raw'
 import tail from './shell/tail.html?raw'

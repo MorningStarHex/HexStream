@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   room: '',
   source: 'bridge', // 'bridge' = Live real | 'demo' = pruebas
   bridgeUrl: 'wss://hexstream-bridge.onrender.com',
+  autoConnect: true,
 
   tts: {
     enabled: true,
@@ -254,4 +255,41 @@ export function initials(name) {
   const parts = clean.split(/[._]/).filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return (clean.slice(0, 2) || '?').toUpperCase();
+}
+
+
+export function getBridgeBaseUrl() {
+  const envUrl = (typeof window !== 'undefined' && window.__HEXSTREAM_ENV__?.VITE_BRIDGE_URL)
+    || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_BRIDGE_URL)
+    || store?.settings?.bridgeUrl
+    || 'wss://hexstream-bridge.onrender.com';
+
+  let trimmed = String(envUrl).trim();
+  if (!trimmed) trimmed = 'wss://hexstream-bridge.onrender.com';
+
+  if (typeof location !== 'undefined' && location.protocol === 'https:') {
+    if (trimmed.startsWith('ws://') && !trimmed.includes('localhost') && !trimmed.includes('127.0.0.1')) {
+      trimmed = trimmed.replace(/^ws:\/\//i, 'wss://');
+    } else if (trimmed.startsWith('http://') && !trimmed.includes('localhost') && !trimmed.includes('127.0.0.1')) {
+      trimmed = trimmed.replace(/^http:\/\//i, 'wss://');
+    } else if (trimmed.startsWith('https://')) {
+      trimmed = trimmed.replace(/^https:\/\//i, 'wss://');
+    }
+  } else {
+    if (trimmed.startsWith('https://')) {
+      trimmed = trimmed.replace(/^https:\/\//i, 'wss://');
+    } else if (trimmed.startsWith('http://')) {
+      trimmed = trimmed.replace(/^http:\/\//i, 'ws://');
+    }
+  }
+
+  if (!trimmed.startsWith('ws://') && !trimmed.startsWith('wss://')) {
+    if (typeof location !== 'undefined' && location.protocol === 'https:') {
+      trimmed = `wss://${trimmed.replace(/^\/+/, '')}`;
+    } else {
+      trimmed = `ws://${trimmed.replace(/^\/+/, '')}`;
+    }
+  }
+
+  return trimmed;
 }

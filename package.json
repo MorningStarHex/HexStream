@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "cap:sync": "npm run build && npx cap sync android",
-    "cap:open": "npx cap open android"
+    "cap:open": "npx cap open android",
+    "test": "node --test test/*.test.mjs",
+    "bridge:start": "node bridge/server.mjs",
+    "bridge:install": "npm --prefix bridge install"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
