@@ -6,13 +6,17 @@
 
 .hero {
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   border-radius: var(--r-xl);
   border: 1px solid rgba(139, 92, 246, 0.22);
   background:
     radial-gradient(120% 130% at 8% -20%, rgba(124, 58, 237, 0.4) 0%, transparent 58%),
     radial-gradient(90% 110% at 100% 0%, rgba(255, 46, 154, 0.22) 0%, transparent 55%),
     linear-gradient(170deg, rgba(21, 16, 42, 0.94), rgba(9, 7, 20, 0.97));
-  padding: 20px 18px 18px;
+  padding: 20px 16px 18px;
   overflow: hidden;
   box-shadow: 0 26px 60px -34px rgba(124, 58, 237, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
@@ -121,8 +125,10 @@
 
 .hero-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
@@ -141,9 +147,9 @@
 .stat span {
   display: block;
   margin-top: 3px;
-  font-size: 9px;
+  font-size: clamp(8px, 2.1vw, 9.5px);
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-3);
   white-space: nowrap;
@@ -155,9 +161,13 @@
 
 .connect-area {
   margin-top: 16px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .connect-hint {
@@ -174,27 +184,48 @@
 
 .quick-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  margin-top: 4px;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 8px;
 }
 .quick-row .btn {
   width: 100%;
   min-width: 0;
-  padding: 0 6px;
+  height: 40px;
+  padding: 0 4px;
   justify-content: center;
+  align-items: center;
   text-align: center;
-  font-size: 12px;
+  font-size: clamp(10.5px, 2.8vw, 12px);
+  font-weight: 600;
   white-space: nowrap;
+  box-sizing: border-box;
+  border-radius: 12px;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quick-row .btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.quick-row .btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 /* ---------------- Mode segmented ---------------- */
 
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
   box-sizing: border-box;
   gap: 4px;
@@ -206,11 +237,12 @@
 .segmented button {
   height: 36px;
   width: 100%;
+  min-width: 0;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: clamp(11.5px, 3.2vw, 13px);
   font-weight: 600;
   font-family: var(--font-body);
   cursor: pointer;
@@ -219,8 +251,22 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 8px;
+  padding: 0 6px;
   white-space: nowrap;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.segmented button svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.segmented button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .segmented button svg { width: 14px; height: 14px; }
 .segmented button.is-active {
@@ -1146,11 +1192,14 @@ body.eco .btn-neon::after { display: none; }
 /* ---------------- Neon Tabs & Navigation ---------------- */
 .tabs {
   position: relative;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  box-sizing: border-box;
+  gap: 4px;
+  padding: 4px;
   margin: 4px 0 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px solid rgba(0, 242, 254, 0.18) !important;
   background: rgba(10, 14, 23, 0.85) !important;
   backdrop-filter: blur(16px);
@@ -1160,26 +1209,28 @@ body.eco .btn-neon::after { display: none; }
 
 .tab {
   position: relative;
-  flex: 1 1 0;
   min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 42px;
-  padding: 0 10px;
+  gap: 4px;
+  height: 38px;
+  padding: 0 4px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 12px;
   background: transparent;
   color: #8b9bb4;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: clamp(11px, 2.8vw, 12.5px);
   font-weight: 600;
   letter-spacing: -0.01em;
   cursor: pointer;
   transition: all 0.22s var(--ease);
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tab:active {

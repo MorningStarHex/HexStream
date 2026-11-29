@@ -136,8 +136,13 @@ body::after {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: max(16px, env(safe-area-inset-top, 16px)) 0 12px;
-  background: linear-gradient(180deg, rgba(6, 5, 13, 0.94) 0%, rgba(6, 5, 13, 0.72) 70%, transparent 100%);
+  padding-top: max(40px, calc(env(safe-area-inset-top, 0px) + 14px));
+  padding-bottom: 12px;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(6, 5, 13, 0.98) 0%, rgba(6, 5, 13, 0.85) 75%, transparent 100%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
