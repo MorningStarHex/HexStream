@@ -381,7 +381,7 @@ function updateConnUI() {
     connecting: ['connecting', 'Conectando'],
     waiting: ['connecting', 'Esperando Live'],
     offline: ['error', 'Sin red'],
-    live: ['live', 'En vivo'],
+    live: ['live', 'Conectado'],
     demo: ['demo', 'Demo'],
     error: ['error', 'Error'],
   };
@@ -409,15 +409,15 @@ function updateConnUI() {
   if (state === 'live') {
     if (btnLabel) btnLabel.textContent = 'Detener Live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-volume-x');
-    if (label) label.textContent = 'En vivo · Escuchando chat';
-    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || 'live')} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>LIVE</span>`;
+    if (label) label.textContent = 'Conectado · En vivo';
+    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || 'live')} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>CONECTADO</span>`;
     if (meta) meta.textContent = 'Comentarios leyéndose en voz alta en tiempo real.';
 
     if (banner) {
       banner.style.display = 'block';
       if (bannerDot) bannerDot.className = 'live-status-dot is-live is-pulsing';
-      if (bannerTitle) bannerTitle.textContent = `En vivo: @${escapeHTML(store.runtime.room || '')}`;
-      if (bannerDesc) bannerDesc.textContent = 'Conexión activa. Leyendo comentarios y alertas.';
+      if (bannerTitle) bannerTitle.textContent = `Conectado: @${escapeHTML(store.runtime.room || '')}`;
+      if (bannerDesc) bannerDesc.textContent = 'Conexión activa con el Live. Leyendo comentarios y alertas.';
     }
   } else if (state === 'demo') {
     if (btnLabel) btnLabel.textContent = 'Detener Demo';
@@ -459,17 +459,17 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = 'Reconexión automática en espera de red.';
     }
   } else if (state === 'waiting') {
-    if (btnLabel) btnLabel.textContent = 'Cancelar espera';
-    if (btnIcon) btnIcon.setAttribute('href', '#i-x');
+    if (btnLabel) btnLabel.textContent = 'Conectar al live';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
     if (label) label.textContent = 'Esperando inicio del Live…';
-    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || '')} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>ESPERANDO</span>`;
-    if (meta) meta.textContent = 'Esperando que inicies Live en TikTok… (reintentando automáticamente)';
+    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || '')} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>SIN LIVE</span>`;
+    if (meta) meta.textContent = 'El usuario no está en directo. Esperando que inicies tu Live en TikTok… (reintentando automáticamente)';
 
     if (banner) {
       banner.style.display = 'block';
       if (bannerDot) bannerDot.className = 'live-status-dot is-pulsing';
-      if (bannerTitle) bannerTitle.textContent = 'Esperando que inicies Live en TikTok…';
-      if (bannerDesc) bannerDesc.textContent = 'Sincronización automática activa en segundo plano.';
+      if (bannerTitle) bannerTitle.textContent = `@${escapeHTML(store.runtime.room || '')} no está en directo`;
+      if (bannerDesc) bannerDesc.textContent = 'Inicia tu Live en TikTok. La app se conectará automáticamente apenas empiece.';
     }
   } else if (state === 'error') {
     if (btnLabel) btnLabel.textContent = 'Conectar al live';
@@ -976,19 +976,15 @@ async function releaseWakeLock() {
 
 export function startSession() {
   unlockAudio();
+  setPath('source', 'bridge');
+  store.settings.source = 'bridge';
   const bridge = getBridgeBaseUrl();
   const isNative = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins);
-  if (!isNative && store.settings.source === 'bridge' && bridge.startsWith('ws://') && location.protocol === 'https:') {
+  if (!isNative && bridge.startsWith('ws://') && location.protocol === 'https:') {
     toast('Un navegador web seguro bloquea ws:// a red local. En web usa wss:// o abre la app instalada en Android.', 'warn', 7000);
     return;
   }
   const room = normalizeRoom($('#room-input')?.value || store.settings.room || '');
-  if (store.settings.source === 'demo') {
-    connectDemo(room || 'demo_hex');
-    toast('Modo demo iniciado. Prueba la voz y las alertas.', 'ok');
-    return;
-  }
-
   if (!room) {
     toast('Escribe tu @usuario de TikTok para sincronizar tu Live.', 'warn');
     $('#room-input')?.focus();
@@ -1023,11 +1019,11 @@ let lastToggleAt = 0;
 
 function toggleSession() {
   const now = Date.now();
-  if (now - lastToggleAt < 800) return;
+  if (now - lastToggleAt < 600) return;
   lastToggleAt = now;
 
   const state = store.runtime.conn;
-  if (state === 'live' || state === 'demo' || state === 'connecting' || state === 'waiting' || state === 'offline') {
+  if (state === 'live' || state === 'demo') {
     stopSession();
   } else {
     startSession();

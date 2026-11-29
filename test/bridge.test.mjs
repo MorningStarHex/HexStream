@@ -24,6 +24,16 @@ test('Bridge traduce errores de sala no iniciada a mensajes comprensibles', () =
 
   const msg5 = describeError(new Error('User is not online'));
   assert.equal(msg5, 'Ese usuario no está en directo ahora mismo.');
+
+  const msgObj = describeError({
+    info: 'Error while connecting',
+    exception: new Error("The requested user isn't online :(")
+  });
+  assert.equal(msgObj, 'Ese usuario no está en directo ahora mismo.');
+
+  const msgGeneric = describeError({ message: 'Algo falló en la red' });
+  assert.equal(msgGeneric, 'Algo falló en la red');
+  assert.notEqual(describeError({}), '[object Object]');
 });
 
 test('Endpoint /status informa correctamente el estado de la sala', async () => {

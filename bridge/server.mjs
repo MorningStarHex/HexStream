@@ -55,7 +55,13 @@ export function normalizeRoom(raw) {
 }
 
 export function describeError(err) {
-  const msg = String(err?.message || err || 'error desconocido');
+  const msg = String(
+    err?.exception?.message ||
+    err?.message ||
+    err?.info ||
+    (typeof err === 'string' ? err : '') ||
+    'error desconocido'
+  );
   if (/Failed to retrieve Room ID|user is not live|user.*not.*online|isn't online|is not online|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg)) {
     return 'Ese usuario no está en directo ahora mismo.';
   }
@@ -68,7 +74,7 @@ export function describeError(err) {
   if (/ENOTFOUND|EAI_AGAIN|fetch failed/i.test(msg)) {
     return 'Sin conexión con los servidores de TikTok.';
   }
-  return msg;
+  return msg === '[object Object]' ? 'Error de conexión con TikTok.' : msg;
 }
 
 /* ============================================================
@@ -240,7 +246,13 @@ wss.on('connection', (client, req) => {
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (msg.type === 'ping') send(client, { type: 'pong', t: Date.now() });
     if (msg.type === 'connect' || msg.type === 'reconnect') {
+      log("cliente solicito verificacion inmediata para @" + session.room);
       if (!session.isLive) {
+        if (session.retryTimer) {
+          clearTimeout(session.retryTimer);
+          session.retryTimer = null;
+        }
+        session.isConnecting = false;
         startSession(session).catch(() => {});
       }
     }
@@ -363,7 +375,7 @@ async function startSession(session) {
   } catch (err) {
     session.isLive = false;
     session.isConnecting = false;
-    const msg = String(err?.message || err);
+    const msg = String(err?.exception?.message || err?.message || err?.info || err || '');
     const isNotLive = /Failed to retrieve Room ID|user is not live|user.*not.*online|isn't online|is not online|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg);
     if (isNotLive) {
       log(`@${session.room} no está en directo actualmente (reintentando automáticamente)...`);
