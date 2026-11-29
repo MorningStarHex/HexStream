@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   version: 1,
   room: '',
   source: 'bridge', // 'bridge' = Live real | 'demo' = pruebas
-  bridgeUrl: 'wss://hexstream-bridge.onrender.com',
+  bridgeUrl: 'wss://hexstream.onrender.com',
   autoConnect: true,
 
   tts: {
@@ -84,6 +84,9 @@ function hydrate(saved) {
   if (!saved || typeof saved !== 'object') return base;
 
   const merged = { ...base, ...saved };
+  if (!merged.bridgeUrl || merged.bridgeUrl.includes("hexstream-bridge")) {
+    merged.bridgeUrl = "wss://hexstream.onrender.com";
+  }
   merged.tts = { ...base.tts, ...(saved.tts || {}) };
   merged.filters = { ...base.filters, ...(saved.filters || {}) };
   merged.ui = { ...base.ui, ...(saved.ui || {}) };
@@ -262,10 +265,10 @@ export function getBridgeBaseUrl() {
   const envUrl = (typeof window !== 'undefined' && window.__HEXSTREAM_ENV__?.VITE_BRIDGE_URL)
     || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_BRIDGE_URL)
     || store?.settings?.bridgeUrl
-    || 'wss://hexstream-bridge.onrender.com';
+    || 'wss://hexstream.onrender.com';
 
   let trimmed = String(envUrl).trim();
-  if (!trimmed) trimmed = 'wss://hexstream-bridge.onrender.com';
+  if (!trimmed || trimmed.includes('hexstream-bridge')) trimmed = 'wss://hexstream.onrender.com';
 
   if (typeof location !== 'undefined' && location.protocol === 'https:') {
     if (trimmed.startsWith('ws://') && !trimmed.includes('localhost') && !trimmed.includes('127.0.0.1')) {

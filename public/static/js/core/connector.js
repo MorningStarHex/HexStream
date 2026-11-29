@@ -175,7 +175,7 @@ function scheduleWaitingRetry() {
   if (connector.manualClose) return;
   waitingTimer = setTimeout(() => {
     if (!connector.manualClose && (store.runtime.conn === 'waiting' || store.runtime.conn === 'connecting') && connector.room) {
-      const bUrl = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+      const bUrl = store.settings.bridgeUrl || 'wss://hexstream.onrender.com';
       connectBridge(bUrl, connector.room);
     }
   }, 6000);
@@ -300,7 +300,7 @@ export function connectBridge(baseUrl, room) {
       setConn('connecting', `Conectando con TikTok…`);
       connector.retryTimer = setTimeout(() => {
         if (!connector.manualClose) {
-          const bUrl = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+          const bUrl = store.settings.bridgeUrl || 'wss://hexstream.onrender.com';
           connectBridge(bUrl, connector.room);
         }
       }, 2000);

@@ -1548,7 +1548,7 @@ export function bindUI() {
     // Sincronizar puente en panel colapsable avanzado
   const panelBridgeInput = $('#panel-bridge-input');
   if (panelBridgeInput) {
-    panelBridgeInput.value = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+    panelBridgeInput.value = store.settings.bridgeUrl || 'wss://hexstream.onrender.com';
     panelBridgeInput.addEventListener('change', (e) => {
       const val = e.target.value.trim();
       setPath('bridgeUrl', val);
@@ -1744,7 +1744,7 @@ export function syncAll() {
   }
   const panelBridgeInput = $('#panel-bridge-input');
   if (panelBridgeInput) {
-    panelBridgeInput.value = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+    panelBridgeInput.value = store.settings.bridgeUrl || 'wss://hexstream.onrender.com';
   }
   syncSwitches();
   syncVoiceUI();
@@ -1762,7 +1762,7 @@ export function syncAll() {
 
   const bridgeInput = $('#bridge-input');
   if (bridgeInput && !store.settings.bridgeUrl) {
-    bridgeInput.value = 'wss://hexstream-bridge.onrender.com';
+    bridgeInput.value = 'wss://hexstream.onrender.com';
   }
 }
 
