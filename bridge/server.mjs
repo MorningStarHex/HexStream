@@ -68,8 +68,11 @@ export function describeError(err) {
   if (/not found|InvalidUniqueId/i.test(msg)) {
     return 'No se encontró ese usuario o su perfil es privado.';
   }
-  if (/premium|api key|signature/i.test(msg)) {
+  if (/premium|api key|SignError|failed to sign|sign server|signature/i.test(msg)) {
     return 'TikTok rechazó la firma del WebSocket. Reintentando...';
+  }
+  if (/too many|rate.?limit|429|quota|exceeded|limited/i.test(msg)) {
+    return 'Límite de firmas alcanzado (Euler Stream). Esperando un minuto para reintentar…';
   }
   if (/ENOTFOUND|EAI_AGAIN|fetch failed/i.test(msg)) {
     return 'Sin conexión con los servidores de TikTok.';
@@ -276,6 +279,13 @@ wss.on('connection', (client, req) => {
    Gestión de la sesión de TikTok Live
    ============================================================ */
 
+// Reintento con backoff exponencial: 5s → 10s → 20s → 40s → 60s (tope).
+// Evita quemar la cuota gratuita de firmas de Euler Stream con reintentos agresivos.
+function nextRetryDelay(session) {
+  session.retryCount = (session.retryCount || 0) + 1;
+  return Math.min(5000 * Math.pow(2, session.retryCount - 1), 60000);
+}
+
 async function startSession(session) {
   if (session.demo) {
     session.isLive = true;
@@ -307,51 +317,63 @@ async function startSession(session) {
   try { session.conn?.disconnect?.(); } catch (e) {}
   session.conn = null;
 
-  let WebcastPushConnection;
-  try {
-    ({ WebcastPushConnection } = await import('tiktok-live-connector/legacy'));
-  } catch (e) {
-    try {
-      const mod = await import('tiktok-live-connector');
-      WebcastPushConnection = mod.WebcastPushConnection;
-    } catch (e2) {
-      log('tiktok-live-connector no disponible');
-    }
-  }
-
-  if (!WebcastPushConnection) {
-    session.isConnecting = false;
-    const err = 'Librería tiktok-live-connector no disponible. Ejecuta npm install en bridge/.';
-    broadcast(session, { type: 'error', message: err });
-    return;
-  }
-
+  // Conexión con TikTok: clase moderna (TikTokLiveConnection, v2.x) con fallback a la legacy.
+  // SIGN_API_KEY (opcional, de eulerstream.com) eleva el límite de firmas gratuitas.
+  const SIGN_API_KEY = process.env.SIGN_API_KEY || '';
   let connection;
+  let created = false;
   try {
-    connection = new WebcastPushConnection(session.room, {
+    const mod = await import('tiktok-live-connector');
+    const Ctor = mod.TikTokLiveConnection || mod.WebcastPushConnection;
+    if (!Ctor) throw new Error('TikTokLiveConnection no disponible');
+    connection = new Ctor(session.room, {
       processInitialData: false,
       enableExtendedGiftInfo: true,
-      enableWebsocketUpgrade: true,
-      requestPollingIntervalMs: 2000,
-      clientParams: {
-        app_language: 'es-ES',
-        device_platform: 'web',
-      },
+      fetchRoomInfoOnConnect: true,
+      ...(SIGN_API_KEY ? { signApiKey: SIGN_API_KEY } : {}),
     });
-  } catch (initErr) {
-    session.isConnecting = false;
-    log(`error al instanciar conector: ${initErr.message}`);
-    broadcast(session, { type: 'error', message: describeError(initErr) });
-    return;
+    created = true;
+    log(`usando conector moderno para @${session.room}${SIGN_API_KEY ? ' (con API key)' : ''}`);
+  } catch (modernErr) {
+    log(`conector moderno no disponible (${modernErr?.message || modernErr}), probando legacy…`);
+  }
+
+  if (!created) {
+    try {
+      const legacy = await import('tiktok-live-connector/legacy');
+      connection = new legacy.WebcastPushConnection(session.room, {
+        processInitialData: false,
+        enableExtendedGiftInfo: true,
+        enableWebsocketUpgrade: true,
+        requestPollingIntervalMs: 2000,
+        clientParams: {
+          app_language: 'es-ES',
+          device_platform: 'web',
+        },
+      });
+    } catch (e2) {
+      session.isConnecting = false;
+      const err = 'Librería tiktok-live-connector no disponible. Ejecuta npm install en bridge/.';
+      broadcast(session, { type: 'error', message: err });
+      return;
+    }
   }
 
   session.conn = connection;
   wireEvents(session, connection);
 
   try {
-    await connection.connect();
+    // Timeout de conexión: evita quedar bloqueado en 'connecting' para siempre
+    await Promise.race([
+      connection.connect(),
+      new Promise((_, rej) => {
+        const t = setTimeout(() => rej(new Error('Tiempo de conexión agotado con TikTok (20 s)')), 20000);
+        t.unref?.();
+      }),
+    ]);
     session.isLive = true;
     session.isConnecting = false;
+    session.retryCount = 0;
     if (session.retryTimer) {
       clearTimeout(session.retryTimer);
       session.retryTimer = null;
@@ -391,21 +413,26 @@ async function startSession(session) {
           if (session.clients.size > 0 && !session.isLive) {
             startSession(session).catch(() => {});
           }
-        }, 5000);
+        }, nextRetryDelay(session));
       }
       return;
     }
 
     const reason = describeError(err);
     log(`error conectando a @${session.room}: ${reason}`);
-    broadcast(session, { type: 'error', message: reason });
+    if (/firma|Límite de firmas/i.test(reason)) {
+      // Error temporal de firma/cuota: la app lo trata como espera, no como fallo mortal
+      broadcast(session, { type: 'waiting', room: session.room, message: reason });
+    } else {
+      broadcast(session, { type: 'error', message: reason });
+    }
     if (session.clients.size > 0 && !session.retryTimer) {
       session.retryTimer = setTimeout(() => {
         session.retryTimer = null;
         if (session.clients.size > 0 && !session.isLive) {
           startSession(session).catch(() => {});
         }
-      }, 7000);
+      }, nextRetryDelay(session));
     }
   }
 }
@@ -526,7 +553,8 @@ function wireEvents(session, connection) {
 
   // 8. Error del conector
   connection.on('error', (err) => {
-    log(`error en socket de TikTok: ${err?.message || err}`);
+    const detalle = err?.message || err?.info || String(err);
+    log(`error en socket de TikTok: ${detalle}`);
     const reason = describeError(err);
     broadcast(session, { type: 'error', message: reason });
   });
