@@ -237,8 +237,7 @@ export function connectBridge(baseUrl, room) {
     store.runtime.bridge.state = 'open';
     store.runtime.bridge.ping = Date.now();
     store.emit('bridge', store.runtime.bridge);
-    setConn('live', `@${connector.room}`);
-    startNativeLive(connector.room);
+    setConn('connecting', 'Buscando sala del Live en TikTok…');
     startHeartbeat();
   });
 
@@ -254,27 +253,53 @@ export function connectBridge(baseUrl, room) {
     store.runtime.bridge.ping = Date.now();
     store.emit('bridge', store.runtime.bridge);
 
-    if (data.type === 'hello') {
+    if (data.type === 'status') {
+      if (data.status === 'connecting') {
+        setConn('connecting', data.message || 'Buscando sala del Live en TikTok…');
+      } else if (data.status === 'waiting') {
+        setConn('waiting', data.message || 'Esperando que inicies Live en TikTok…');
+      } else if (data.status === 'live') {
+        setConn('live', `@${connector.room}`);
+        startNativeLive(connector.room);
+      }
+      return;
+    }
+    if (data.type === 'waiting') {
+      setConn('waiting', data.message || 'Esperando que inicies Live en TikTok…');
+      scheduleWaitingRetry();
+      return;
+    }
+    if (data.type === 'connected') {
       if (data.viewers !== undefined) ingest({ type: 'viewers', count: data.viewers });
       if (data.title) store.emit('stream:title', data.title);
       setConn('live', `@${connector.room}`);
-    startNativeLive(connector.room);
+      startNativeLive(connector.room);
+      return;
+    }
+    if (data.type === 'hello') {
+      if (data.viewers !== undefined) ingest({ type: 'viewers', count: data.viewers });
+      if (data.title) store.emit('stream:title', data.title);
+      if (data.isLive) {
+        setConn('live', `@${connector.room}`);
+        startNativeLive(connector.room);
+      }
       return;
     }
     if (data.type === 'pong' || data.type === 'ping') return;
     if (data.type === 'error') {
       const msg = String(data.message || '');
-      const isNotLive = /no está en directo|not.*live|offline|no se encontró|room.*not|no conectado/i.test(msg);
+      const isNotLive = /no está en directo|not.*live|offline|no se encontró|room.*not|no conectado|isn't online|is not online|failed to retrieve room id|empty room/i.test(msg);
       if (isNotLive) {
         setConn('waiting', 'Esperando que inicies Live en TikTok…');
         scheduleWaitingRetry();
         return;
       }
+      setConn('error', msg || 'Error de conexión');
       store.emit('conn:error', { message: msg || 'El servidor informó un error.' });
       return;
     }
     if (data.type === 'closed') {
-      setConn('waiting', 'Esperando que inicies Live en TikTok…');
+      setConn('waiting', data.message || 'Esperando que inicies Live en TikTok…');
       scheduleWaitingRetry();
       return;
     }

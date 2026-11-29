@@ -56,7 +56,7 @@ export function normalizeRoom(raw) {
 
 export function describeError(err) {
   const msg = String(err?.message || err || 'error desconocido');
-  if (/Failed to retrieve Room ID|user is not live|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg)) {
+  if (/Failed to retrieve Room ID|user is not live|user.*not.*online|isn't online|is not online|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg)) {
     return 'Ese usuario no está en directo ahora mismo.';
   }
   if (/not found|InvalidUniqueId/i.test(msg)) {
@@ -198,9 +198,11 @@ wss.on('connection', (client, req) => {
       events: 0,
       demo: DEMO,
       isLive: false,
+      isConnecting: false,
       conn: null,
       viewers: null,
       title: null,
+      retryTimer: null,
     };
     state.sessions.set(room, session);
   }
@@ -208,16 +210,7 @@ wss.on('connection', (client, req) => {
   session.clients.add(client);
   state.lastRoom = room;
 
-  // Notificar al cliente que el socket abrió y está buscando la sala
-  send(client, {
-    type: 'status',
-    status: 'connecting',
-    room,
-    demo: session.demo,
-    message: 'Buscando sala del Live en TikTok…',
-  });
-
-  // Si la sesión ya estaba en vivo previamente, enviar confirmación inmediata
+  // Notificar al cliente el estado actual inmediatamente
   if (session.isLive) {
     send(client, {
       type: 'connected',
@@ -227,7 +220,16 @@ wss.on('connection', (client, req) => {
       title: session.title,
       startedAt: session.startedAt,
     });
-  } else if (isNew) {
+  } else if (session.isConnecting) {
+    send(client, {
+      type: 'status',
+      status: 'connecting',
+      room,
+      demo: session.demo,
+      message: 'Buscando sala del Live en TikTok…',
+    });
+  } else {
+    // Si no está en vivo, iniciar búsqueda o reintento de conexión
     startSession(session).catch((err) => {
       log(`error en sesión @${room}:`, err.message);
     });
@@ -237,6 +239,11 @@ wss.on('connection', (client, req) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (msg.type === 'ping') send(client, { type: 'pong', t: Date.now() });
+    if (msg.type === 'connect' || msg.type === 'reconnect') {
+      if (!session.isLive) {
+        startSession(session).catch(() => {});
+      }
+    }
   });
 
   client.on('close', () => {
@@ -274,6 +281,20 @@ async function startSession(session) {
     return;
   }
 
+  if (session.isLive || session.isConnecting) return;
+  session.isConnecting = true;
+
+  broadcast(session, {
+    type: 'status',
+    status: 'connecting',
+    room: session.room,
+    demo: false,
+    message: 'Buscando sala del Live en TikTok…',
+  });
+
+  try { session.conn?.disconnect?.(); } catch (e) {}
+  session.conn = null;
+
   let WebcastPushConnection;
   try {
     ({ WebcastPushConnection } = await import('tiktok-live-connector/legacy'));
@@ -287,6 +308,7 @@ async function startSession(session) {
   }
 
   if (!WebcastPushConnection) {
+    session.isConnecting = false;
     const err = 'Librería tiktok-live-connector no disponible. Ejecuta npm install en bridge/.';
     broadcast(session, { type: 'error', message: err });
     return;
@@ -305,6 +327,7 @@ async function startSession(session) {
       },
     });
   } catch (initErr) {
+    session.isConnecting = false;
     log(`error al instanciar conector: ${initErr.message}`);
     broadcast(session, { type: 'error', message: describeError(initErr) });
     return;
@@ -316,6 +339,11 @@ async function startSession(session) {
   try {
     await connection.connect();
     session.isLive = true;
+    session.isConnecting = false;
+    if (session.retryTimer) {
+      clearTimeout(session.retryTimer);
+      session.retryTimer = null;
+    }
     try {
       const info = connection.roomInfo;
       session.viewers = info?.viewerCount ?? info?.roomInfo?.user_count ?? null;
@@ -334,26 +362,47 @@ async function startSession(session) {
     log(`¡Conectado exitosamente al Live de @${session.room}!`);
   } catch (err) {
     session.isLive = false;
+    session.isConnecting = false;
     const msg = String(err?.message || err);
-    const isNotLive = /Failed to retrieve Room ID|user is not live|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg);
+    const isNotLive = /Failed to retrieve Room ID|user is not live|user.*not.*online|isn't online|is not online|offline|not.*live|LIVE has ended|empty room|no room/i.test(msg);
     if (isNotLive) {
-      log(`@${session.room} no está en directo actualmente.`);
+      log(`@${session.room} no está en directo actualmente (reintentando automáticamente)...`);
       broadcast(session, {
         type: 'waiting',
         room: session.room,
         isLive: false,
         message: 'Esperando que inicies Live en TikTok…',
       });
+      if (session.clients.size > 0 && !session.retryTimer) {
+        session.retryTimer = setTimeout(() => {
+          session.retryTimer = null;
+          if (session.clients.size > 0 && !session.isLive) {
+            startSession(session).catch(() => {});
+          }
+        }, 5000);
+      }
       return;
     }
 
     const reason = describeError(err);
     log(`error conectando a @${session.room}: ${reason}`);
     broadcast(session, { type: 'error', message: reason });
+    if (session.clients.size > 0 && !session.retryTimer) {
+      session.retryTimer = setTimeout(() => {
+        session.retryTimer = null;
+        if (session.clients.size > 0 && !session.isLive) {
+          startSession(session).catch(() => {});
+        }
+      }, 7000);
+    }
   }
 }
 
 export function stopSession(session) {
+  if (session.retryTimer) {
+    clearTimeout(session.retryTimer);
+    session.retryTimer = null;
+  }
   try { session.conn?.disconnect?.(); } catch (e) { /* noop */ }
   if (session.demoTimer) clearInterval(session.demoTimer);
   state.sessions.delete(session.room);
@@ -429,7 +478,19 @@ function wireEvents(session, connection) {
   connection.on('streamEnd', () => {
     session.isLive = false;
     push({ type: 'closed', message: 'El Live ha finalizado.' });
-    stopSession(session);
+    broadcast(session, {
+      type: 'waiting',
+      room: session.room,
+      message: 'El Live finalizó. Esperando que inicies Live en TikTok…',
+    });
+    if (session.clients.size > 0 && !session.retryTimer) {
+      session.retryTimer = setTimeout(() => {
+        session.retryTimer = null;
+        if (session.clients.size > 0 && !session.isLive) {
+          startSession(session).catch(() => {});
+        }
+      }, 5000);
+    }
   });
 
   // 7. Desconexión temporal
@@ -441,6 +502,14 @@ function wireEvents(session, connection) {
       room: session.room,
       message: 'Live desconectado. Esperando que inicies Live en TikTok…',
     });
+    if (session.clients.size > 0 && !session.retryTimer) {
+      session.retryTimer = setTimeout(() => {
+        session.retryTimer = null;
+        if (session.clients.size > 0 && !session.isLive) {
+          startSession(session).catch(() => {});
+        }
+      }, 5000);
+    }
   });
 
   // 8. Error del conector

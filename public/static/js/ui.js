@@ -433,7 +433,7 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = 'Probando sintetizador de voz y sonidos sin Live.';
     }
   } else if (state === 'connecting') {
-    if (btnLabel) btnLabel.textContent = 'Cancelar conexión';
+    if (btnLabel) btnLabel.textContent = 'Conectando al live…';
     if (btnIcon) btnIcon.setAttribute('href', '#i-x');
     if (label) label.textContent = 'Conectando con TikTok…';
     if (title) title.textContent = `@${escapeHTML(store.runtime.room || '')}`;
@@ -446,7 +446,7 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = 'Estableciendo enlace con el servidor de TikTok Live.';
     }
   } else if (state === 'offline') {
-    if (btnLabel) btnLabel.textContent = 'Reintentar';
+    if (btnLabel) btnLabel.textContent = 'Conectar al live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-refresh');
     if (label) label.textContent = 'Sin conexión a internet';
     if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || '')} <span class="live-badge" style="background:#ef4444;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>OFFLINE</span>`;
@@ -472,7 +472,7 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = 'Sincronización automática activa en segundo plano.';
     }
   } else if (state === 'error') {
-    if (btnLabel) btnLabel.textContent = 'Reintentar Live';
+    if (btnLabel) btnLabel.textContent = 'Conectar al live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-refresh');
     if (label) label.textContent = 'Error de conexión';
     if (title) title.textContent = 'No se pudo conectar';
@@ -487,7 +487,7 @@ function updateConnUI() {
   } else {
     const inputVal = $('#room-input')?.value.trim();
     const hasSaved = Boolean(inputVal || store.settings.room);
-    if (btnLabel) btnLabel.textContent = hasSaved ? 'Reconectar' : 'Conectar';
+    if (btnLabel) btnLabel.textContent = 'Conectar al live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
     if (label) label.textContent = 'Listo para conectar';
     if (title) title.textContent = 'Conectar a TikTok Live';
@@ -1019,10 +1019,19 @@ export function stopSession() {
   toast('Sesión detenida.', 'info');
 }
 
+let lastToggleAt = 0;
+
 function toggleSession() {
+  const now = Date.now();
+  if (now - lastToggleAt < 800) return;
+  lastToggleAt = now;
+
   const state = store.runtime.conn;
-  if (state === 'live' || state === 'demo' || state === 'connecting' || state === 'waiting' || state === 'offline') stopSession();
-  else startSession();
+  if (state === 'live' || state === 'demo' || state === 'connecting' || state === 'waiting' || state === 'offline') {
+    stopSession();
+  } else {
+    startSession();
+  }
 }
 
 /* ============================================================
@@ -1119,10 +1128,8 @@ export function bindUI() {
   });
 
   $('#btn-connect')?.addEventListener('click', (e) => {
-    if (e.currentTarget.type !== 'submit') {
-      e.preventDefault();
-      toggleSession();
-    }
+    e.preventDefault();
+    toggleSession();
   });
 
   $('#btn-cancel-conn')?.addEventListener('click', () => {
@@ -1139,7 +1146,7 @@ export function bindUI() {
     const btnLabel = $('#btn-connect-label');
     if (btnLabel && (store.runtime.conn === 'idle' || store.runtime.conn === 'error')) {
       const hasSaved = Boolean(clean || store.settings.room);
-      btnLabel.textContent = hasSaved ? 'Reconectar' : 'Conectar';
+      btnLabel.textContent = 'Conectar al live';
     }
   });
 
