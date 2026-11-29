@@ -24,12 +24,12 @@
               <img src="/static/brand/hexstream-mark.png" alt="" width="48" height="48" />
             </div>
             <div class="hero-info">
-              <div class="hero-eyebrow">
-                <svg class="ic" style="width:12px;height:12px"><use href="#i-radio" /></svg>
+              <div class="hero-eyebrow" id="hero-eyebrow">
+                <span class="status-indicator-dot" id="conn-indicator-dot"></span>
                 <span id="hero-state-label">Listo para conectar</span>
               </div>
               <h2 class="hero-title" id="hero-title">Conecta tu Live</h2>
-              <p class="hero-meta" id="hero-meta">Escribe tu @usuario y HexStream leerá el chat por ti.</p>
+              <p class="hero-meta" id="hero-meta">Pega el enlace o escribe tu @usuario para leer el chat.</p>
             </div>
           </div>
 
@@ -58,21 +58,27 @@
                   name="room"
                   type="text"
                   inputmode="text"
-                  placeholder="tu_usuario_tiktok"
+                  placeholder="tu_usuario o enlace tiktok.com/@usuario/live"
                   aria-label="Usuario o enlace del Live de TikTok"
                   spellcheck="false"
                   autocapitalize="none"
                   autocorrect="off"
                 />
-                <button class="icon-btn" type="button" id="btn-paste" aria-label="Pegar enlace" title="Pegar enlace del Live">
+                <button class="icon-btn" type="button" id="btn-paste" aria-label="Pegar enlace" title="Pegar del portapapeles">
                   <svg class="ic"><use href="#i-link" /></svg>
                 </button>
               </div>
 
-              <p class="connect-hint" id="connect-hint">
-                <svg class="ic"><use href="#i-info" /></svg>
-                <span>Acepta <b style="color:#d8b4fe">@usuario</b> o el enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b></span>
-              </p>
+              <div class="connect-hint-wrap">
+                <p class="connect-hint" id="connect-hint">
+                  <svg class="ic"><use href="#i-info" /></svg>
+                  <span id="connect-hint-text">Acepta <b style="color:#d8b4fe">@usuario</b> o enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b></span>
+                </p>
+                <div class="detected-user-badge" id="detected-user-badge" hidden>
+                  <svg class="ic" style="stroke:#4ade80;width:13px;height:13px"><use href="#i-check-circle" /></svg>
+                  <span>Usuario detectado: <b id="detected-user-name">@usuario</b></span>
+                </div>
+              </div>
 
               <button class="btn-neon" id="btn-connect" type="submit" style="margin-top:12px">
                 <svg class="ic" id="btn-connect-icon"><use href="#i-zap" /></svg>
@@ -93,6 +99,80 @@
           </div>
         </article>
 
+        <!-- Indicador interactivo de estado de conexión -->
+        <div class="live-status-card card" id="live-status-banner" style="display:none;margin-top:14px">
+          <div class="row row--between" style="align-items:center">
+            <div class="row" style="gap:10px;align-items:center;min-width:0">
+              <span class="live-status-dot is-pulsing" id="live-status-dot"></span>
+              <div style="min-width:0">
+                <b id="live-status-title" style="font-size:13.5px;color:#fff;display:block">Conectando…</b>
+                <p id="live-status-desc" class="card-sub" style="margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Esperando respuesta de TikTok Live</p>
+              </div>
+            </div>
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-cancel-conn" style="flex:0 0 auto">
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+        <!-- Opciones de rendimiento y segundo plano visibles -->
+        <div class="section-label">Rendimiento y segundo plano</div>
+        <article class="card">
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Mantener pantalla activa</b>
+              <small>Evita que el móvil apague la pantalla mientras estás en vivo.</small>
+            </div>
+            <button class="switch" id="panel-wake-toggle" type="button" role="switch" aria-checked="false" aria-label="Mantener pantalla activa"></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Modo ahorro de batería</b>
+              <small>Reduce efectos visuales para máximo rendimiento en juegos.</small>
+            </div>
+            <button class="switch" id="panel-eco-toggle" type="button" role="switch" aria-checked="false" aria-label="Modo ahorro"></button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy">
+              <b>Vibrar en avisos</b>
+              <small>Pulso vibratorio al recibir regalos, compartidos o seguidores.</small>
+            </div>
+            <button class="switch" id="panel-haptic-toggle" type="button" role="switch" aria-checked="true" aria-label="Vibrar en avisos"></button>
+          </div>
+        </article>
+
+        <!-- Menú colapsable: Configuración avanzada -->
+        <details class="card card--collapsible mt-12" id="advanced-settings-details">
+          <summary class="collapsible-summary">
+            <div class="row" style="gap:8px;align-items:center">
+              <svg class="ic" style="color:#d8b4fe"><use href="#i-sliders" /></svg>
+              <b>Configuración avanzada</b>
+            </div>
+            <svg class="ic chevron"><use href="#i-chevron" /></svg>
+          </summary>
+          <div class="collapsible-body">
+            <div class="banner" style="margin-bottom:12px">
+              <svg class="ic"><use href="#i-shield" /></svg>
+              <div>Por defecto HexStream se conecta automáticamente por la nube. Si ejecutas tu propio puente local en PC o red local, configúralo aquí.</div>
+            </div>
+
+            <label class="card-sub" for="panel-bridge-input" style="display:block;margin-bottom:6px;font-weight:600">Servidor puente WebSocket</label>
+            <div class="row" style="gap:8px">
+              <input class="input" id="panel-bridge-input" type="url" placeholder="wss://hexstream-bridge.onrender.com o ws://localhost:8787" autocomplete="off" spellcheck="false" />
+              <button class="btn btn--sm btn--neon" type="button" id="btn-panel-bridge-test" style="flex:0 0 auto">
+                Probar
+              </button>
+            </div>
+            <p class="card-sub mt-8" style="margin-bottom:0">
+              Para puente local en PC usa <b style="color:#d8b4fe">ws://192.168.x.x:8787</b> o <b style="color:#d8b4fe">ws://localhost:8787</b>.
+            </p>
+            <div class="kv mt-12"><span>Modo de conexión</span><b id="panel-bridge-mode">Nube automática</b></div>
+            <div class="kv"><span>Estado del puente</span><b id="panel-bridge-status">Desconectado</b></div>
+            <div class="kv"><span>Eventos recibidos</span><b id="panel-bridge-events">0</b></div>
+            <div class="kv"><span>Último latido</span><b id="panel-bridge-ping">—</b></div>
+          </div>
+        </details>
+
         <div class="section-label">Actividad reciente</div>
         <ol class="queue queue--compact" id="recent-list" aria-live="polite"></ol>
 
@@ -101,26 +181,8 @@
           <div class="kv"><span>Motor de voz del dispositivo</span><b id="check-tts">Comprobando…</b></div>
           <div class="kv"><span>Voces en español</span><b id="check-voices">—</b></div>
           <div class="kv"><span>Audio de alertas</span><b id="check-audio">Comprobando…</b></div>
-          <div class="kv"><span>Puente TikTok</span><b id="check-bridge">Sin configurar</b></div>
+          <div class="kv"><span>Conexión TikTok</span><b id="check-bridge">Nube automática</b></div>
           <div class="kv"><span>Consumo de batería</span><b>Optimizado</b></div>
-        </article>
-
-        <div class="section-label">Primeros pasos</div>
-        <article class="card">
-          <div class="stack-12">
-            <div class="row" style="align-items:flex-start">
-              <span class="pill" data-kind="demo" style="flex:0 0 auto">1</span>
-              <p class="card-sub" style="margin-top:2px">Prueba el <b style="color:#e9d5ff">modo Demo</b> para ver la cola, la voz y las alertas funcionando sin tu Live.</p>
-            </div>
-            <div class="row" style="align-items:flex-start">
-              <span class="pill" style="flex:0 0 auto">2</span>
-              <p class="card-sub" style="margin-top:2px">Para leer tu Live real, activa el <b style="color:#e9d5ff">puente HexStream</b> (incluido en el proyecto) y pega su dirección en Ajustes.</p>
-            </div>
-            <div class="row" style="align-items:flex-start">
-              <span class="pill" style="flex:0 0 auto">3</span>
-              <p class="card-sub" style="margin-top:2px">Ajusta <b style="color:#e9d5ff">volumen, tono y velocidad</b> y activa el filtro de spam antes de salir en directo.</p>
-            </div>
-          </div>
         </article>
       </section>
 

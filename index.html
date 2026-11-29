@@ -1,12 +1,110 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" style="background-color: #06050d;">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#06050d" />
+    <meta name="color-scheme" content="dark" />
     <title>HexStream · TikTok Live TTS</title>
+    <link rel="icon" href="/static/brand/favicon.png" sizes="64x64" type="image/png" />
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background-color: #06050d;
+        color: #f4f1ff;
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+        overflow-x: hidden;
+      }
+      .splash-intro {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 45%, #180d33 0%, #06050d 75%);
+        transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.45s;
+        pointer-events: all;
+      }
+      .splash-intro.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .splash-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        animation: splash-in 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      .splash-logo-wrap {
+        position: relative;
+        width: 110px;
+        height: 110px;
+        display: grid;
+        place-items: center;
+      }
+      .splash-logo {
+        position: relative;
+        z-index: 2;
+        width: 90px;
+        height: 90px;
+        border-radius: 20px;
+        filter: drop-shadow(0 0 20px rgba(217, 70, 239, 0.85)) drop-shadow(0 0 40px rgba(56, 189, 248, 0.6));
+        animation: splash-pulse 1.8s ease-in-out infinite alternate;
+      }
+      .splash-glow {
+        position: absolute;
+        inset: -14px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(217, 70, 239, 0.45) 0%, rgba(56, 189, 248, 0.3) 45%, transparent 70%);
+        filter: blur(16px);
+        z-index: 1;
+      }
+      .splash-title {
+        margin: 16px 0 3px;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        background: linear-gradient(100deg, #ffffff 10%, #f0abfc 45%, #38bdf8 90%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 2px 12px rgba(192, 132, 252, 0.3));
+      }
+      .splash-tagline {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #938cb6;
+      }
+      @keyframes splash-in {
+        0% { transform: scale(0.8) translateY(12px); opacity: 0; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+      }
+      @keyframes splash-pulse {
+        0% { transform: scale(0.97); }
+        100% { transform: scale(1.03); }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash-intro" class="splash-intro" aria-hidden="true">
+      <div class="splash-content">
+        <div class="splash-logo-wrap">
+          <img class="splash-logo" src="/static/brand/hexstream-mark.png" alt="HexStream" width="90" height="90" />
+          <div class="splash-glow"></div>
+        </div>
+        <h1 class="splash-title">HexStream</h1>
+        <p class="splash-tagline">TikTok Live · TTS</p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

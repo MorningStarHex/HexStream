@@ -298,6 +298,11 @@ function updateConnUI() {
   const btn = $('#btn-connect');
   const btnLabel = $('#btn-connect-label');
   const btnIcon = $('#btn-connect-icon use');
+  const dot = $('#conn-indicator-dot');
+  const banner = $('#live-status-banner');
+  const bannerDot = $('#live-status-dot');
+  const bannerTitle = $('#live-status-title');
+  const bannerDesc = $('#live-status-desc');
 
   const state = store.runtime.conn;
   const pillMap = {
@@ -311,36 +316,83 @@ function updateConnUI() {
   if (pill) pill.dataset.state = pState;
   if (text) text.textContent = pText;
 
-  const connected = state === 'live' || state === 'demo' || state === 'connecting';
-  if (hero) hero.classList.toggle('is-live', state === 'live' || state === 'demo');
+  const connected = state === 'live' || state === 'demo';
+  const isConnecting = state === 'connecting';
+  if (hero) hero.classList.toggle('is-live', connected);
+
   if (btn) {
     btn.classList.toggle('is-live', connected);
-    btn.disabled = state === 'connecting';
+    btn.disabled = false;
   }
 
-  if (btnLabel) btnLabel.textContent = connected ? 'Detener Live' : 'Conectar Live';
-  if (btnIcon) btnIcon.setAttribute('href', connected ? '#i-volume-x' : '#i-zap');
+  // Actualizar punto de estado en el hero
+  if (dot) {
+    dot.className = 'status-indicator-dot';
+    if (state === 'live') dot.classList.add('is-live');
+    else if (state === 'connecting') dot.classList.add('is-connecting');
+    else if (state === 'error') dot.classList.add('is-error');
+  }
 
   if (state === 'live') {
-    if (label) label.textContent = 'Escuchando el chat';
+    if (btnLabel) btnLabel.textContent = 'Detener Live';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-volume-x');
+    if (label) label.textContent = 'En vivo · Escuchando chat';
     if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || 'live')} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>LIVE</span>`;
-    if (meta) meta.textContent = 'Solo los comentarios se leen en voz alta.';
+    if (meta) meta.textContent = 'Comentarios leyéndose en voz alta en tiempo real.';
+
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerDot) bannerDot.className = 'live-status-dot is-live is-pulsing';
+      if (bannerTitle) bannerTitle.textContent = `En vivo: @${escapeHTML(store.runtime.room || '')}`;
+      if (bannerDesc) bannerDesc.textContent = 'Conexión activa. Leyendo comentarios y alertas.';
+    }
   } else if (state === 'demo') {
-    if (label) label.textContent = 'Sesión de prueba';
-    if (title) title.textContent = 'Modo demo activo';
-    if (meta) meta.textContent = 'Eventos simulados para probar la voz y las alertas.';
+    if (btnLabel) btnLabel.textContent = 'Detener Demo';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-volume-x');
+    if (label) label.textContent = 'Sesión Demo activa';
+    if (title) title.textContent = 'Modo demo en curso';
+    if (meta) meta.textContent = 'Simulación de eventos para probar voz y alertas.';
+
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerDot) bannerDot.className = 'live-status-dot is-cyan is-pulsing';
+      if (bannerTitle) bannerTitle.textContent = 'Modo Demo en reproducción';
+      if (bannerDesc) bannerDesc.textContent = 'Probando sintetizador de voz y sonidos sin Live.';
+    }
   } else if (state === 'connecting') {
-    if (label) label.textContent = 'Conectando…';
+    if (btnLabel) btnLabel.textContent = 'Cancelar conexión';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-x');
+    if (label) label.textContent = 'Conectando con TikTok…';
     if (title) title.textContent = `@${escapeHTML(store.runtime.room || '')}`;
-    if (meta) meta.textContent = 'Buscando el Live en el puente…';
+    if (meta) meta.textContent = 'Buscando sala del Live y conectando con el chat…';
+
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerDot) bannerDot.className = 'live-status-dot is-pulsing';
+      if (bannerTitle) bannerTitle.textContent = `Conectando con @${escapeHTML(store.runtime.room || '')}…`;
+      if (bannerDesc) bannerDesc.textContent = 'Estableciendo enlace con el servidor de TikTok Live.';
+    }
   } else if (state === 'error') {
-    if (label) label.textContent = 'No se pudo conectar';
-    if (title) title.textContent = 'Revisa el Live o el puente';
-    if (meta) meta.textContent = store.runtime.connLabel || 'Inténtalo de nuevo.';
+    if (btnLabel) btnLabel.textContent = 'Reintentar Live';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-refresh');
+    if (label) label.textContent = 'Error de conexión';
+    if (title) title.textContent = 'No se pudo conectar';
+    if (meta) meta.textContent = store.runtime.connLabel || 'Revisa que la cuenta esté en vivo o inténtalo de nuevo.';
+
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerDot) bannerDot.className = 'live-status-dot is-error';
+      if (bannerTitle) bannerTitle.textContent = 'Fallo al conectar con el Live';
+      if (bannerDesc) bannerDesc.textContent = store.runtime.connLabel || 'Verifica que el usuario esté transmitiendo en vivo actualmente.';
+    }
   } else {
+    if (btnLabel) btnLabel.textContent = 'Conectar Live';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
     if (label) label.textContent = 'Listo para conectar';
     if (title) title.textContent = 'Conecta tu Live';
-    if (meta) meta.textContent = 'Escribe tu @usuario y HexStream leerá el chat por ti.';
+    if (meta) meta.textContent = 'Pega el enlace o escribe tu @usuario para leer el chat.';
+
+    if (banner) banner.style.display = 'none';
   }
 
   updateMetrics();
@@ -454,6 +506,9 @@ function syncSwitches() {
     '#cooldown-toggle': store.settings.alerts.cooldown,
     '#haptic-toggle': store.settings.alerts.haptics,
     '#wake-toggle': store.settings.ui.wakeLock,
+    '#panel-wake-toggle': store.settings.ui.wakeLock,
+    '#panel-eco-toggle': store.settings.ui.eco,
+    '#panel-haptic-toggle': store.settings.alerts.haptics,
     '#eco-toggle': store.settings.ui.eco,
     '#demo-alerts-toggle': store.settings.demo.alerts,
     '#tts-toggle': store.settings.tts.enabled,
@@ -820,9 +875,10 @@ async function releaseWakeLock() {
 
 export function startSession() {
   unlockAudio();
-  const bridge = store.settings.bridgeUrl || '';
-  if (store.settings.source === 'bridge' && bridge.startsWith('ws://') && location.protocol === 'https:') {
-    toast('Una web segura no puede abrir ws:// a tu red local. Usa un túnel wss:// o abre HexStream desde el puente.', 'error', 8000);
+  const bridge = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+  const isNative = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins);
+  if (!isNative && store.settings.source === 'bridge' && bridge.startsWith('ws://') && location.protocol === 'https:') {
+    toast('Un navegador web seguro bloquea ws:// a red local. En web usa wss:// o abre la app instalada en Android.', 'warn', 7000);
     return;
   }
   const room = normalizeRoom($('#room-input')?.value || store.settings.room || '');
@@ -833,7 +889,7 @@ export function startSession() {
   }
 
   if (!room) {
-    toast('Escribe tu @usuario de TikTok o usa el enlace del Live.', 'warn');
+    toast('Escribe tu @usuario de TikTok o pega el enlace de tu Live.', 'warn');
     $('#room-input')?.focus();
     return;
   }
@@ -922,8 +978,29 @@ export function bindUI() {
     });
   });
 
-  /* --- Formulario de conexión --- */
+  /* --- Formulario de conexión y extracción inteligente --- */
   const form = $('#connect-form');
+  const roomInput = $('#room-input');
+  const detectedBadge = $('#detected-user-badge');
+  const detectedName = $('#detected-user-name');
+  const hintText = $('#connect-hint-text');
+
+  function handleRoomExtraction(rawVal) {
+    const val = (rawVal || '').trim();
+    const clean = normalizeRoom(val);
+    if (clean && (val.includes('tiktok.com') || val.startsWith('@') || clean.length >= 2)) {
+      if (detectedBadge) {
+        detectedBadge.hidden = false;
+        if (detectedName) detectedName.textContent = `@${clean}`;
+      }
+      if (hintText) hintText.innerHTML = `Listo para conectar a <b style="color:#4ade80">@${clean}</b>`;
+    } else {
+      if (detectedBadge) detectedBadge.hidden = true;
+      if (hintText) hintText.innerHTML = `Acepta <b style="color:#d8b4fe">@usuario</b> o enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b>`;
+    }
+    return clean;
+  }
+
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
     toggleSession();
@@ -936,9 +1013,20 @@ export function bindUI() {
     }
   });
 
-  $('#room-input')?.addEventListener('input', (e) => {
-    const cleaned = e.target.value.replace(/^\s+/, '');
-    if (cleaned !== e.target.value) e.target.value = cleaned;
+  $('#btn-cancel-conn')?.addEventListener('click', () => {
+    stopSession();
+  });
+
+  roomInput?.addEventListener('input', (e) => {
+    handleRoomExtraction(e.target.value);
+  });
+
+  roomInput?.addEventListener('change', (e) => {
+    const clean = handleRoomExtraction(e.target.value);
+    if (clean && (e.target.value.includes('tiktok.com') || e.target.value.includes('/'))) {
+      e.target.value = clean;
+      toast(`Usuario extraído: @${clean}`, 'ok');
+    }
   });
 
   $('#btn-paste')?.addEventListener('click', async () => {
@@ -946,13 +1034,16 @@ export function bindUI() {
       const text = await navigator.clipboard.readText();
       const room = normalizeRoom(text);
       if (room) {
-        $('#room-input').value = room;
-        toast(`Live detectado: @${room}`, 'ok');
+        if (roomInput) {
+          roomInput.value = room;
+          handleRoomExtraction(room);
+        }
+        toast(`Usuario detectado: @${room}`, 'ok');
       } else {
-        toast('No se encontró un usuario en el portapapeles.', 'warn');
+        toast('No se encontró un usuario o enlace de TikTok en el portapapeles.', 'warn');
       }
     } catch (err) {
-      toast('Pega el enlace manualmente en el campo.', 'info');
+      toast('Pega el enlace directamente en el campo de texto.', 'info');
     }
   });
 
@@ -1226,18 +1317,30 @@ export function bindUI() {
     if (e.key === 'Escape') $$('.modal:not([hidden])').forEach((m) => closeModal(m));
   });
 
-  bindSwitch($('#wake-toggle'), () => store.settings.ui.wakeLock, async (n) => {
+  const onWakeChange = async (n) => {
     setPath('ui.wakeLock', n);
+    syncSwitches();
     if (n) await requestWakeLock();
     else await releaseWakeLock();
-  });
+  };
+  bindSwitch($('#wake-toggle'), () => store.settings.ui.wakeLock, onWakeChange);
+  bindSwitch($('#panel-wake-toggle'), () => store.settings.ui.wakeLock, onWakeChange);
 
-  bindSwitch($('#eco-toggle'), () => store.settings.ui.eco, (n) => {
+  const onEcoChange = (n) => {
     setPath('ui.eco', n);
+    syncSwitches();
     toast(n ? 'Modo ahorro activado.' : 'Modo ahorro desactivado.', 'ok');
-  });
+  };
+  bindSwitch($('#eco-toggle'), () => store.settings.ui.eco, onEcoChange);
+  bindSwitch($('#panel-eco-toggle'), () => store.settings.ui.eco, onEcoChange);
 
-  bindSwitch($('#haptic-toggle'), () => store.settings.alerts.haptics, (n) => setPath('alerts.haptics', n));
+  const onHapticChange = (n) => {
+    setPath('alerts.haptics', n);
+    syncSwitches();
+    toast(n ? 'Vibración en avisos activada.' : 'Vibración desactivada.', 'ok');
+  };
+  bindSwitch($('#haptic-toggle'), () => store.settings.alerts.haptics, onHapticChange);
+  bindSwitch($('#panel-haptic-toggle'), () => store.settings.alerts.haptics, onHapticChange);
   bindSwitch($('#demo-alerts-toggle'), () => store.settings.demo.alerts, (n) => setPath('demo.alerts', n));
 
   $('#demo-speed')?.addEventListener('change', (e) => {
@@ -1265,6 +1368,37 @@ export function bindUI() {
   $('#bridge-input')?.addEventListener('change', (e) => {
     delete e.target.dataset.suggested;
     setPath('bridgeUrl', e.target.value.trim());
+  });
+
+    // Sincronizar puente en panel colapsable avanzado
+  const panelBridgeInput = $('#panel-bridge-input');
+  if (panelBridgeInput) {
+    panelBridgeInput.value = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+    panelBridgeInput.addEventListener('change', (e) => {
+      const val = e.target.value.trim();
+      setPath('bridgeUrl', val);
+      const modalBridgeInput = $('#bridge-input');
+      if (modalBridgeInput) modalBridgeInput.value = val;
+      toast('Dirección del puente actualizada.', 'ok');
+    });
+  }
+
+  $('#btn-panel-bridge-test')?.addEventListener('click', async () => {
+    const url = $('#panel-bridge-input')?.value.trim() || store.settings.bridgeUrl;
+    setPath('bridgeUrl', url);
+    const modalBridgeInput = $('#bridge-input');
+    if (modalBridgeInput) modalBridgeInput.value = url;
+    const status = $('#panel-bridge-status');
+    const modalStatus = $('#bridge-status');
+    if (status) status.textContent = 'Probando…';
+    if (modalStatus) modalStatus.textContent = 'Probando…';
+    const ok = await testBridge(url);
+    const msg = ok ? `Conectado${ok.room ? ` · @${ok.room}` : ''}` : 'Sin respuesta';
+    if (status) status.textContent = msg;
+    if (modalStatus) modalStatus.textContent = msg;
+    const checkBridge = $('#check-bridge');
+    if (checkBridge) checkBridge.textContent = ok ? 'Conectado' : 'Sin respuesta';
+    toast(ok ? 'Puente disponible.' : 'No se pudo contactar con el puente.', ok ? 'ok' : 'warn');
   });
 
   $('#btn-bridge-test')?.addEventListener('click', async () => {
@@ -1323,14 +1457,25 @@ export function bindUI() {
     if (message) toast(message, 'warn', 5200);
   });
   store.on('bridge', (b) => {
+    const isCloud = !b.url || b.url.includes('onrender.com');
+    const modeEl = $('#panel-bridge-mode');
+    if (modeEl) modeEl.textContent = isCloud ? 'Nube automática' : 'Puente local';
+
     const ev = $('#bridge-events');
+    const pev = $('#panel-bridge-events');
     if (ev) ev.textContent = String(b.events);
+    if (pev) pev.textContent = String(b.events);
+
     const ping = $('#bridge-ping');
+    const pping = $('#panel-bridge-ping');
     if (ping && b.ping) ping.textContent = `${Math.max(0, Math.round((Date.now() - b.ping) / 1000))} s`;
+    if (pping && b.ping) pping.textContent = `${Math.max(0, Math.round((Date.now() - b.ping) / 1000))} s`;
+
+    const statusText = b.state === 'open' ? 'Conectado' : b.state === 'connecting' ? 'Conectando…' : b.state === 'error' ? 'Error' : 'Desconectado';
     const status = $('#bridge-status');
-    if (status) {
-      status.textContent = b.state === 'open' ? 'Conectado' : b.state === 'connecting' ? 'Conectando…' : b.state === 'error' ? 'Error' : 'Desconectado';
-    }
+    const pstatus = $('#panel-bridge-status');
+    if (status) status.textContent = statusText;
+    if (pstatus) pstatus.textContent = statusText;
   });
   store.on('system', (txt) => { if (txt) toast(txt, 'info'); });
 
@@ -1409,7 +1554,22 @@ export async function testBridge(baseUrl) {
 export function syncAll() {
   $$('#source-switch button').forEach((b) => b.classList.toggle('is-active', b.dataset.source === store.settings.source));
   const roomInput = $('#room-input');
-  if (roomInput && document.activeElement !== roomInput) roomInput.value = store.settings.room || '';
+  if (roomInput && document.activeElement !== roomInput) {
+    roomInput.value = store.settings.room || '';
+    const clean = normalizeRoom(roomInput.value);
+    const badge = $('#detected-user-badge');
+    const badgeName = $('#detected-user-name');
+    const hintText = $('#connect-hint-text');
+    if (clean) {
+      if (badge) badge.hidden = false;
+      if (badgeName) badgeName.textContent = `@${clean}`;
+      if (hintText) hintText.innerHTML = `Listo para conectar a <b style="color:#4ade80">@${clean}</b>`;
+    }
+  }
+  const panelBridgeInput = $('#panel-bridge-input');
+  if (panelBridgeInput) {
+    panelBridgeInput.value = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+  }
   syncSwitches();
   syncVoiceUI();
   renderGiftRanges();
@@ -1419,12 +1579,14 @@ export function syncAll() {
   updateMetrics();
   renderQueue(true);
   const checkBridge = $('#check-bridge');
-  if (checkBridge) checkBridge.textContent = store.settings.bridgeUrl ? 'Configurado' : 'Sin configurar';
+  if (checkBridge) {
+    const bUrl = store.settings.bridgeUrl || '';
+    checkBridge.textContent = bUrl && !bUrl.includes('onrender.com') ? 'Puente local' : 'Nube automática';
+  }
 
   const bridgeInput = $('#bridge-input');
   if (bridgeInput && !store.settings.bridgeUrl) {
-    const suggestion = suggestBridgeUrl();
-    bridgeInput.placeholder = suggestion || 'wss://tu-tunel.trycloudflare.com';
+    bridgeInput.value = 'wss://hexstream-bridge.onrender.com';
   }
 }
 

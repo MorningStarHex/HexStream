@@ -5,7 +5,23 @@ import tail from './shell/tail.html?raw'
 const doc = `${head}${views}${tail}`
 const parsed = new DOMParser().parseFromString(doc, 'text/html')
 document.documentElement.lang = parsed.documentElement.lang || 'es'
-document.head.innerHTML = parsed.head.innerHTML
-document.body.innerHTML = parsed.body.innerHTML
+
+// Copy head elements without removing critical styles
+const headElements = Array.from(parsed.head.children)
+for (const el of headElements) {
+  if (el.tagName === 'TITLE') {
+    document.title = el.textContent || document.title
+  } else {
+    document.head.appendChild(el.cloneNode(true))
+  }
+}
+
+// In body, preserve existing splash-intro and append app shell into #root
+const root = document.getElementById('root') || document.body
+const bodyElements = Array.from(parsed.body.children)
+for (const el of bodyElements) {
+  if (el.id === 'splash-intro') continue
+  root.appendChild(el.cloneNode(true))
+}
 
 import('/src/../public/static/js/app.js')

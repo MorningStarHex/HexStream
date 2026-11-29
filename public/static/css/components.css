@@ -1650,6 +1650,7 @@ body.eco .btn-neon::after { display: none; }
 }
 .splash-intro.is-hidden {
   opacity: 0;
+  transform: scale(1.04);
   visibility: hidden;
   pointer-events: none;
 }
@@ -1761,4 +1762,135 @@ body.eco .btn-neon::after { display: none; }
   font-size: 12px;
   line-height: 1.4;
   color: var(--text-3);
+}
+
+
+/* ---------------- Indicadores de estado y badges ---------------- */
+.status-indicator-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a855f7;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
+  transition: all 0.3s ease;
+  vertical-align: middle;
+}
+.status-indicator-dot.is-live {
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+  animation: dot-pulse 1.5s infinite;
+}
+.status-indicator-dot.is-connecting {
+  background: #fbbf24;
+  box-shadow: 0 0 10px #fbbf24;
+  animation: dot-pulse 1s infinite;
+}
+.status-indicator-dot.is-error {
+  background: #f43f5e;
+  box-shadow: 0 0 10px #f43f5e;
+}
+
+@keyframes dot-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.7; }
+}
+
+.connect-hint-wrap {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.detected-user-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #4ade80;
+  font-size: 12px;
+  font-weight: 600;
+  width: fit-content;
+  box-shadow: 0 2px 10px rgba(34, 197, 94, 0.15);
+  animation: fade-scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes fade-scale-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.live-status-card {
+  border-radius: 16px;
+  padding: 12px 16px;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: linear-gradient(180deg, rgba(27, 18, 48, 0.85) 0%, rgba(13, 10, 24, 0.95) 100%);
+  box-shadow: 0 4px 20px -6px rgba(124, 58, 237, 0.35);
+  animation: fade-scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.live-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 10px #fbbf24;
+  flex-shrink: 0;
+}
+.live-status-dot.is-live {
+  background: #4ade80;
+  box-shadow: 0 0 12px #4ade80;
+}
+.live-status-dot.is-error {
+  background: #f43f5e;
+  box-shadow: 0 0 12px #f43f5e;
+}
+.live-status-dot.is-cyan {
+  background: #38bdf8;
+  box-shadow: 0 0 12px #38bdf8;
+}
+.live-status-dot.is-pulsing {
+  animation: dot-pulse 1.2s infinite ease-in-out;
+}
+
+/* Menú colapsable elegante */
+.card--collapsible {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.2s ease;
+}
+.card--collapsible[open] {
+  border-color: rgba(139, 92, 246, 0.35);
+}
+.collapsible-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  font-size: 14px;
+}
+.collapsible-summary::-webkit-details-marker {
+  display: none;
+}
+.collapsible-summary .chevron {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #a78bfa;
+}
+.collapsible-summary .chevron {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #a78bfa;
+  transform: rotate(-90deg);
+}
+details[open] .collapsible-summary .chevron {
+  transform: rotate(0deg);
+}
+.collapsible-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  animation: fade-scale-in 0.2s ease-out;
 }

@@ -50,19 +50,18 @@
       <article class="card">
         <div class="banner" style="margin-bottom:12px">
           <svg class="ic"><use href="#i-shield" /></svg>
-          <div><b>Sin iniciar sesión.</b> HexStream se conecta al Live con tu @usuario público, a través del puente local incluido en el proyecto.</div>
+          <div><b>Conexión directa y segura.</b> HexStream se conecta al Live usando tu @usuario público mediante el servidor en la nube. No requiere contraseñas.</div>
         </div>
 
-        <label class="card-sub" for="bridge-input" style="display:block;margin-bottom:6px;font-weight:600">Dirección del puente</label>
+        <label class="card-sub" for="bridge-input" style="display:block;margin-bottom:6px;font-weight:600">Servidor o puente WebSocket</label>
         <div class="row">
-          <input class="input" id="bridge-input" type="url" placeholder="ws://192.168.1.40:8787" autocomplete="off" spellcheck="false" />
+          <input class="input" id="bridge-input" type="url" placeholder="wss://hexstream-bridge.onrender.com o ws://localhost:8787" autocomplete="off" spellcheck="false" />
           <button class="icon-btn" type="button" id="btn-bridge-test" aria-label="Probar puente" title="Probar puente">
             <svg class="ic"><use href="#i-wifi" /></svg>
           </button>
         </div>
         <p class="card-sub mt-12" style="margin-bottom:0">
-          Ejecuta <b style="color:#d8b4fe">node bridge/server.mjs</b> en tu PC o en el móvil y escribe aquí su dirección.
-          Si usas <b style="color:#d8b4fe">wss://</b> con certificado válido también funciona desde cualquier red.
+          Por defecto se usa la nube automática. Si deseas usar un puente local en PC o red local, escribe <b style="color:#d8b4fe">ws://192.168.x.x:8787</b> o <b style="color:#d8b4fe">ws://localhost:8787</b>.
         </p>
         <div class="kv mt-12"><span>Estado del puente</span><b id="bridge-status">Sin probar</b></div>
         <div class="kv"><span>Eventos recibidos</span><b id="bridge-events">0</b></div>

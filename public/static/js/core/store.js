@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
   version: 1,
   room: '',
   source: 'bridge', // 'bridge' = Live real | 'demo' = pruebas
-  bridgeUrl: '',
+  bridgeUrl: 'wss://hexstream-bridge.onrender.com',
 
   tts: {
     enabled: true,
@@ -208,12 +208,28 @@ export function setPath(path, value, { save = true } = {}) {
 export function normalizeRoom(input) {
   if (!input) return '';
   let v = String(input).trim();
-  // https://www.tiktok.com/@user/live?...
-  const urlMatch = v.match(/tiktok\.com\/@([A-Za-z0-9._]+)/i);
-  if (urlMatch) v = urlMatch[1];
-  v = v.replace(/^@+/, '').replace(/^\/+/, '');
-  v = v.split(/[?#/]/)[0];
-  return v.replace(/[^A-Za-z0-9._]/g, '');
+  try { v = decodeURIComponent(v); } catch (e) {}
+
+  // Extraer patrones comunes de URL o handles de TikTok:
+  // 1. tiktok.com/@usuario... o tiktok.com/usuario/live... o @usuario
+  const matchUser = v.match(/tiktok\.com\/@([A-Za-z0-9._]+)/i) ||
+                    v.match(/tiktok\.com\/([A-Za-z0-9._]+)\/live/i) ||
+                    v.match(/@([A-Za-z0-9._]+)/i);
+
+  if (matchUser) {
+    v = matchUser[1];
+  } else {
+    // Si no tiene @ ni dominio, limpiar prefijos protocolarios si quedaron
+    v = v.replace(/^https?:\/\//i, '')
+         .replace(/^(www|m|vm)\./i, '')
+         .replace(/^tiktok\.com\/?/i, '');
+    v = v.split(/[?#/]/)[0];
+    v = v.replace(/^@+/, '');
+  }
+
+  // Quitar espacios y caracteres inválidos para nombres de usuario de TikTok
+  v = v.trim().replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '');
+  return v;
 }
 
 export function formatNumber(n) {
