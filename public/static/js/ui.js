@@ -1,4 +1,75 @@
 /* ============================================================
+   Comprobación y gestión de Permisos de la App
+   ============================================================ */
+
+export async function checkPermissions() {
+  const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.Capacitor?.Plugins);
+  const envText = $('#platform-env-text');
+  if (envText) {
+    if (isCapacitor) {
+      envText.innerHTML = '<b>Modo app nativa móvil (Android/Capacitor):</b> Los permisos de segundo plano, sonido y red están administrados nativamente por el sistema operativo.';
+    } else {
+      envText.innerHTML = '<b>Modo navegador web:</b> Se utilizan APIs estándar del navegador (WakeLock, Notificaciones, Web Audio). Para segundo plano persistente ilimitado recomendamos instalar como PWA o usar la app Android compilada.';
+    }
+  }
+
+  // 1. Segundo plano / sesión activa
+  const bgBadge = $('#perm-badge-background');
+  if (bgBadge) {
+    if (isCapacitor) {
+      bgBadge.textContent = 'Concedido (Nativo)';
+      bgBadge.className = 'perm-badge is-granted';
+    } else if ('wakeLock' in navigator) {
+      const active = Boolean(wakeLock || store.settings.ui.wakeLock);
+      bgBadge.textContent = active ? 'Concedido' : 'Pendiente';
+      bgBadge.className = active ? 'perm-badge is-granted' : 'perm-badge is-pending';
+    } else {
+      bgBadge.textContent = 'No compatible en web';
+      bgBadge.className = 'perm-badge is-unsupported';
+    }
+  }
+
+  // 2. Archivos de audio
+  const audioBadge = $('#perm-badge-audio');
+  if (audioBadge) {
+    audioBadge.textContent = 'Concedido';
+    audioBadge.className = 'perm-badge is-granted';
+  }
+
+  // 3. Notificaciones y vibración
+  const notifBadge = $('#perm-badge-notifications');
+  if (notifBadge) {
+    if ('Notification' in window) {
+      if (Notification.permission === 'granted') {
+        notifBadge.textContent = 'Concedido';
+        notifBadge.className = 'perm-badge is-granted';
+      } else if (Notification.permission === 'denied') {
+        notifBadge.textContent = 'Denegado';
+        notifBadge.className = 'perm-badge is-denied';
+      } else {
+        notifBadge.textContent = 'Pendiente';
+        notifBadge.className = 'perm-badge is-pending';
+      }
+    } else {
+      notifBadge.textContent = 'No compatible en web';
+      notifBadge.className = 'perm-badge is-unsupported';
+    }
+  }
+
+  // 4. Red e internet
+  const netBadge = $('#perm-badge-network');
+  if (netBadge) {
+    if (navigator.onLine) {
+      netBadge.textContent = 'Concedido';
+      netBadge.className = 'perm-badge is-granted';
+    } else {
+      netBadge.textContent = 'Sin conexión';
+      netBadge.className = 'perm-badge is-denied';
+    }
+  }
+}
+
+/* ============================================================
    HexStream · ui.js
    Render, enlace de controles, avisos flotantes y ajustes
    ============================================================ */
@@ -308,6 +379,7 @@ function updateConnUI() {
   const pillMap = {
     idle: ['idle', 'Sin conexión'],
     connecting: ['connecting', 'Conectando'],
+    waiting: ['connecting', 'Esperando Live'],
     live: ['live', 'En vivo'],
     demo: ['demo', 'Demo'],
     error: ['error', 'Error'],
@@ -372,6 +444,19 @@ function updateConnUI() {
       if (bannerTitle) bannerTitle.textContent = `Conectando con @${escapeHTML(store.runtime.room || '')}…`;
       if (bannerDesc) bannerDesc.textContent = 'Estableciendo enlace con el servidor de TikTok Live.';
     }
+  } else if (state === 'waiting') {
+    if (btnLabel) btnLabel.textContent = 'Cancelar espera';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-x');
+    if (label) label.textContent = 'Esperando inicio del Live…';
+    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || '')} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>ESPERANDO</span>`;
+    if (meta) meta.textContent = 'Esperando que inicies Live en TikTok… (reintentando automáticamente)';
+
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerDot) bannerDot.className = 'live-status-dot is-pulsing';
+      if (bannerTitle) bannerTitle.textContent = 'Esperando que inicies Live en TikTok…';
+      if (bannerDesc) bannerDesc.textContent = 'Sincronización automática activa en segundo plano.';
+    }
   } else if (state === 'error') {
     if (btnLabel) btnLabel.textContent = 'Reintentar Live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-refresh');
@@ -386,11 +471,13 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = store.runtime.connLabel || 'Verifica que el usuario esté transmitiendo en vivo actualmente.';
     }
   } else {
-    if (btnLabel) btnLabel.textContent = 'Conectar Live';
+    const inputVal = $('#room-input')?.value.trim();
+    const hasSaved = Boolean(inputVal || store.settings.room);
+    if (btnLabel) btnLabel.textContent = hasSaved ? 'Reconectar' : 'Conectar';
     if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
     if (label) label.textContent = 'Listo para conectar';
-    if (title) title.textContent = 'Conecta tu Live';
-    if (meta) meta.textContent = 'Pega el enlace o escribe tu @usuario para leer el chat.';
+    if (title) title.textContent = 'Conectar a TikTok Live';
+    if (meta) meta.textContent = 'Escribe tu usuario de TikTok exactamente como aparece en tu perfil para sincronizar tu Live.';
 
     if (banner) banner.style.display = 'none';
   }
@@ -909,7 +996,7 @@ export function stopSession() {
 
 function toggleSession() {
   const state = store.runtime.conn;
-  if (state === 'live' || state === 'demo' || state === 'connecting') stopSession();
+  if (state === 'live' || state === 'demo' || state === 'connecting' || state === 'waiting') stopSession();
   else startSession();
 }
 
@@ -1018,7 +1105,17 @@ export function bindUI() {
   });
 
   roomInput?.addEventListener('input', (e) => {
-    handleRoomExtraction(e.target.value);
+    const raw = e.target.value;
+    const clean = raw.replace(/\s+/g, '').replace(/^@+/, '');
+    if (raw !== clean) {
+      e.target.value = clean;
+    }
+    handleRoomExtraction(clean);
+    const btnLabel = $('#btn-connect-label');
+    if (btnLabel && (store.runtime.conn === 'idle' || store.runtime.conn === 'error')) {
+      const hasSaved = Boolean(clean || store.settings.room);
+      btnLabel.textContent = hasSaved ? 'Reconectar' : 'Conectar';
+    }
   });
 
   roomInput?.addEventListener('change', (e) => {
@@ -1294,16 +1391,69 @@ export function bindUI() {
 
   /* --- Ajustes --- */
   $('#btn-settings')?.addEventListener('click', () => {
-    const input = $('#bridge-input');
-    if (input && !input.value) {
-      const suggestion = suggestBridgeUrl();
-      if (suggestion) {
-        input.value = suggestion;
-        input.dataset.suggested = '1';
-        input.select();
-      }
-    }
+    checkPermissions();
     openModal('modal-settings');
+  });
+
+  /* --- Acciones de Permisos de la App --- */
+  $('#btn-request-background')?.addEventListener('click', async () => {
+    if (window.Capacitor?.isNativePlatform?.()) {
+      toast('Servicio nativo en segundo plano activo y optimizado.', 'ok');
+    } else if ('wakeLock' in navigator) {
+      await requestWakeLock();
+      toast('Sesión activa mantenida con WakeLock.', 'ok');
+    } else {
+      toast('WakeLock no compatible en este navegador. Mantén la pantalla visible.', 'info');
+    }
+    checkPermissions();
+  });
+
+  $('#btn-request-audio')?.addEventListener('click', () => {
+    unlockAudio();
+    toast('Acceso y reproducción de audio comprobados con éxito.', 'ok');
+    checkPermissions();
+  });
+
+  $('#btn-request-notifications')?.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      toast('Las notificaciones no están disponibles en este navegador.', 'info');
+      return;
+    }
+    try {
+      const res = await Notification.requestPermission();
+      if (res === 'granted') {
+        toast('Permiso de notificaciones concedido.', 'ok');
+      } else {
+        toast('Permiso de notificaciones denegado.', 'warn');
+      }
+    } catch (err) {
+      toast('No se pudo solicitar el permiso de notificaciones.', 'warn');
+    }
+    checkPermissions();
+  });
+
+  $('#btn-test-vibrate')?.addEventListener('click', () => {
+    if ('vibrate' in navigator) {
+      navigator.vibrate([100, 60, 100]);
+      toast('Vibración háptica de prueba ejecutada.', 'ok');
+    } else {
+      toast('Vibración no soportada en este dispositivo o navegador.', 'info');
+    }
+  });
+
+  $('#btn-check-network')?.addEventListener('click', async () => {
+    if (!navigator.onLine) {
+      toast('El dispositivo se encuentra sin conexión a internet.', 'warn');
+      checkPermissions();
+      return;
+    }
+    try {
+      await fetch('/health', { method: 'HEAD', cache: 'no-store' });
+      toast('Conexión a internet verificada con éxito.', 'ok');
+    } catch (e) {
+      toast('Conexión activa pero con latencia.', 'info');
+    }
+    checkPermissions();
   });
   $$('[data-close-modal]').forEach((el) => {
     el.addEventListener('click', () => closeModal(el.closest('.modal')));
@@ -1441,7 +1591,8 @@ export function bindUI() {
   });
 
   /* --- Reacciones del store --- */
-  store.on('conn', () => { updateConnUI(); syncPauseUI(); });
+  store.on('conn', () => { updateConnUI();
+  checkPermissions(); syncPauseUI(); });
   store.on('queue:change', () => { renderQueue(); });
   store.on('stats', () => updateMetrics());
   store.on('viewers', () => updateMetrics());

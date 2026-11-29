@@ -28,8 +28,8 @@
                 <span class="status-indicator-dot" id="conn-indicator-dot"></span>
                 <span id="hero-state-label">Listo para conectar</span>
               </div>
-              <h2 class="hero-title" id="hero-title">Conecta tu Live</h2>
-              <p class="hero-meta" id="hero-meta">Pega el enlace o escribe tu @usuario para leer el chat.</p>
+              <h2 class="hero-title" id="hero-title">Conectar a TikTok Live</h2>
+              <p class="hero-meta" id="hero-meta">Escribe tu usuario de TikTok exactamente como aparece en tu perfil para sincronizar tu Live.</p>
             </div>
           </div>
 
@@ -41,15 +41,6 @@
           </div>
 
           <div class="connect-area">
-            <div class="segmented" id="source-switch" role="group" aria-label="Fuente del Live">
-              <button type="button" data-source="bridge" class="is-active">
-                <svg class="ic"><use href="#i-wifi" /></svg> Live real
-              </button>
-              <button type="button" data-source="demo">
-                <svg class="ic"><use href="#i-sparkles" /></svg> Demo
-              </button>
-            </div>
-
             <form id="connect-form" autocomplete="off" novalidate>
               <div class="field">
                 <span class="at" aria-hidden="true">@</span>
@@ -58,44 +49,19 @@
                   name="room"
                   type="text"
                   inputmode="text"
-                  placeholder="tu_usuario o enlace tiktok.com/@usuario/live"
-                  aria-label="Usuario o enlace del Live de TikTok"
+                  placeholder="usuario"
+                  aria-label="Usuario de TikTok"
                   spellcheck="false"
                   autocapitalize="none"
                   autocorrect="off"
                 />
-                <button class="icon-btn" type="button" id="btn-paste" aria-label="Pegar enlace" title="Pegar del portapapeles">
-                  <svg class="ic"><use href="#i-link" /></svg>
-                </button>
               </div>
 
-              <div class="connect-hint-wrap">
-                <p class="connect-hint" id="connect-hint">
-                  <svg class="ic"><use href="#i-info" /></svg>
-                  <span id="connect-hint-text">Acepta <b style="color:#d8b4fe">@usuario</b> o enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b></span>
-                </p>
-                <div class="detected-user-badge" id="detected-user-badge" hidden>
-                  <svg class="ic" style="stroke:#4ade80;width:13px;height:13px"><use href="#i-check-circle" /></svg>
-                  <span>Usuario detectado: <b id="detected-user-name">@usuario</b></span>
-                </div>
-              </div>
-
-              <button class="btn-neon" id="btn-connect" type="submit" style="margin-top:12px">
+              <button class="btn-neon" id="btn-connect" type="submit" style="margin-top:14px">
                 <svg class="ic" id="btn-connect-icon"><use href="#i-zap" /></svg>
-                <span id="btn-connect-label">Conectar Live</span>
+                <span id="btn-connect-label">Conectar</span>
               </button>
             </form>
-
-            <div class="quick-row">
-              <button class="btn btn--sm btn--ghost" type="button" id="btn-quick-demo">
-                <svg class="ic"><use href="#i-play" /></svg>
-                <span>Probar sin Live</span>
-              </button>
-              <button class="btn btn--sm btn--ghost" type="button" id="btn-quick-voice">
-                <svg class="ic"><use href="#i-volume" /></svg>
-                <span>Probar audio</span>
-              </button>
-            </div>
           </div>
         </article>
 
@@ -140,38 +106,6 @@
             <button class="switch" id="panel-haptic-toggle" type="button" role="switch" aria-checked="true" aria-label="Vibrar en avisos"></button>
           </div>
         </article>
-
-        <!-- Menú colapsable: Configuración avanzada -->
-        <details class="card card--collapsible mt-12" id="advanced-settings-details">
-          <summary class="collapsible-summary">
-            <div class="row" style="gap:8px;align-items:center">
-              <svg class="ic" style="color:#d8b4fe"><use href="#i-sliders" /></svg>
-              <b>Configuración avanzada</b>
-            </div>
-            <svg class="ic chevron"><use href="#i-chevron" /></svg>
-          </summary>
-          <div class="collapsible-body">
-            <div class="banner" style="margin-bottom:12px">
-              <svg class="ic"><use href="#i-shield" /></svg>
-              <div>Por defecto HexStream se conecta automáticamente por la nube. Si ejecutas tu propio puente local en PC o red local, configúralo aquí.</div>
-            </div>
-
-            <label class="card-sub" for="panel-bridge-input" style="display:block;margin-bottom:6px;font-weight:600">Servidor puente WebSocket</label>
-            <div class="row" style="gap:8px">
-              <input class="input" id="panel-bridge-input" type="url" placeholder="wss://hexstream-bridge.onrender.com o ws://localhost:8787" autocomplete="off" spellcheck="false" />
-              <button class="btn btn--sm btn--neon" type="button" id="btn-panel-bridge-test" style="flex:0 0 auto">
-                Probar
-              </button>
-            </div>
-            <p class="card-sub mt-8" style="margin-bottom:0">
-              Para puente local en PC usa <b style="color:#d8b4fe">ws://192.168.x.x:8787</b> o <b style="color:#d8b4fe">ws://localhost:8787</b>.
-            </p>
-            <div class="kv mt-12"><span>Modo de conexión</span><b id="panel-bridge-mode">Nube automática</b></div>
-            <div class="kv"><span>Estado del puente</span><b id="panel-bridge-status">Desconectado</b></div>
-            <div class="kv"><span>Eventos recibidos</span><b id="panel-bridge-events">0</b></div>
-            <div class="kv"><span>Último latido</span><b id="panel-bridge-ping">—</b></div>
-          </div>
-        </details>
 
         <div class="section-label">Actividad reciente</div>
         <ol class="queue queue--compact" id="recent-list" aria-live="polite"></ol>

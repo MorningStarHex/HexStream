@@ -168,6 +168,19 @@ export function ingest(event) {
    Puente WebSocket
    ============================================================ */
 
+let waitingTimer = 0;
+
+function scheduleWaitingRetry() {
+  clearTimeout(waitingTimer);
+  if (connector.manualClose) return;
+  waitingTimer = setTimeout(() => {
+    if (!connector.manualClose && (store.runtime.conn === 'waiting' || store.runtime.conn === 'connecting') && connector.room) {
+      const bUrl = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+      connectBridge(bUrl, connector.room);
+    }
+  }, 6000);
+}
+
 function bridgeUrl(base, room) {
   const url = new URL(base);
   url.searchParams.set('room', room);
@@ -250,11 +263,19 @@ export function connectBridge(baseUrl, room) {
     }
     if (data.type === 'pong' || data.type === 'ping') return;
     if (data.type === 'error') {
-      store.emit('conn:error', { message: data.message || 'El puente informó un error.' });
+      const msg = String(data.message || '');
+      const isNotLive = /no está en directo|not.*live|offline|no se encontró|room.*not|no conectado/i.test(msg);
+      if (isNotLive) {
+        setConn('waiting', 'Esperando que inicies Live en TikTok…');
+        scheduleWaitingRetry();
+        return;
+      }
+      store.emit('conn:error', { message: msg || 'El servidor informó un error.' });
       return;
     }
     if (data.type === 'closed') {
-      setConn('error', 'Live finalizado');
+      setConn('waiting', 'Esperando que inicies Live en TikTok…');
+      scheduleWaitingRetry();
       return;
     }
     ingest(data);
@@ -270,17 +291,22 @@ export function connectBridge(baseUrl, room) {
       setConn('idle', 'Sin conexión');
       return;
     }
+    if (store.runtime.conn === 'waiting') {
+      scheduleWaitingRetry();
+      return;
+    }
     if (connector.retry < 4) {
       connector.retry += 1;
-      setConn('connecting', `Reconectando ${connector.retry}/4…`);
+      setConn('connecting', `Conectando con TikTok…`);
       connector.retryTimer = setTimeout(() => {
-        if (!connector.manualClose) connectBridge(store.settings.bridgeUrl, connector.room);
-      }, 1200 * connector.retry);
+        if (!connector.manualClose) {
+          const bUrl = store.settings.bridgeUrl || 'wss://hexstream-bridge.onrender.com';
+          connectBridge(bUrl, connector.room);
+        }
+      }, 2000);
     } else {
-      setConn('error', 'Puente sin respuesta');
-      store.emit('conn:error', {
-        message: 'No se pudo reconectar. Verifica que el puente siga activo y que el Live esté en directo.',
-      });
+      setConn('waiting', 'Esperando que inicies Live en TikTok…');
+      scheduleWaitingRetry();
     }
   });
 
@@ -372,6 +398,8 @@ export function disconnect({ silent = false } = {}) {
   stopNativeLive();
   stopNativeLive();
   connector.manualClose = true;
+  clearTimeout(waitingTimer);
+  clearTimeout(waitingTimer);
   connector.mode = null;
   clearTimeout(connector.retryTimer);
   stopHeartbeat();

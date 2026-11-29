@@ -46,26 +46,106 @@
         </button>
       </div>
 
-      <div class="section-label" style="margin-top:8px">Conexión TikTok</div>
-      <article class="card">
-        <div class="banner" style="margin-bottom:12px">
-          <svg class="ic"><use href="#i-shield" /></svg>
-          <div><b>Conexión directa y segura.</b> HexStream se conecta al Live usando tu @usuario público mediante el servidor en la nube. No requiere contraseñas.</div>
+      <!-- ══════════ SECCIÓN: PERMISOS DE LA APP ══════════ -->
+      <div class="section-label" style="margin-top:8px">Permisos de la app</div>
+      <article class="card" id="permissions-card">
+        <p class="card-sub" style="margin-top:0;margin-bottom:14px">
+          Permisos esenciales para el funcionamiento móvil y en segundo plano de HexStream.
+        </p>
+
+        <!-- 1. Segundo plano / mantener sesión activa -->
+        <div class="permission-item" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+          <div class="row row--between" style="align-items:flex-start">
+            <div style="flex:1;min-width:0;padding-right:12px">
+              <div class="row" style="gap:7px;align-items:center">
+                <svg class="ic" style="color:var(--neon)"><use href="#i-monitor" /></svg>
+                <b style="font-size:13.5px;color:#fff">Segundo plano / Sesión activa</b>
+              </div>
+              <small class="card-sub" style="display:block;margin-top:4px">
+                Ayuda a no cortar la conexión ni la voz mientras estás en tu Live o usando otras apps y juegos.
+              </small>
+            </div>
+            <span class="perm-badge is-pending" id="perm-badge-background">Comprobando…</span>
+          </div>
+          <div class="row" style="margin-top:10px;gap:8px">
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-request-background">
+              <svg class="ic"><use href="#i-zap" /></svg> Activar sesión activa
+            </button>
+          </div>
         </div>
 
-        <label class="card-sub" for="bridge-input" style="display:block;margin-bottom:6px;font-weight:600">Servidor o puente WebSocket</label>
-        <div class="row">
-          <input class="input" id="bridge-input" type="url" placeholder="wss://hexstream-bridge.onrender.com o ws://localhost:8787" autocomplete="off" spellcheck="false" />
-          <button class="icon-btn" type="button" id="btn-bridge-test" aria-label="Probar puente" title="Probar puente">
-            <svg class="ic"><use href="#i-wifi" /></svg>
-          </button>
+        <!-- 2. Acceso a archivos de audio -->
+        <div class="permission-item" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+          <div class="row row--between" style="align-items:flex-start">
+            <div style="flex:1;min-width:0;padding-right:12px">
+              <div class="row" style="gap:7px;align-items:center">
+                <svg class="ic" style="color:var(--cyan)"><use href="#i-volume" /></svg>
+                <b style="font-size:13.5px;color:#fff">Archivos de audio</b>
+              </div>
+              <small class="card-sub" style="display:block;margin-top:4px">
+                Permite seleccionar y subir archivos de audio personalizados (MP3, WAV, OGG) para alertas y sonidos.
+              </small>
+            </div>
+            <span class="perm-badge is-granted" id="perm-badge-audio">Concedido</span>
+          </div>
+          <div class="row" style="margin-top:10px;gap:8px">
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-request-audio">
+              <svg class="ic"><use href="#i-upload" /></svg> Probar selector de audio
+            </button>
+          </div>
         </div>
-        <p class="card-sub mt-12" style="margin-bottom:0">
-          Por defecto se usa la nube automática. Si deseas usar un puente local en PC o red local, escribe <b style="color:#d8b4fe">ws://192.168.x.x:8787</b> o <b style="color:#d8b4fe">ws://localhost:8787</b>.
-        </p>
-        <div class="kv mt-12"><span>Estado del puente</span><b id="bridge-status">Sin probar</b></div>
-        <div class="kv"><span>Eventos recibidos</span><b id="bridge-events">0</b></div>
-        <div class="kv"><span>Último latido</span><b id="bridge-ping">—</b></div>
+
+        <!-- 3. Notificaciones y vibración -->
+        <div class="permission-item" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+          <div class="row row--between" style="align-items:flex-start">
+            <div style="flex:1;min-width:0;padding-right:12px">
+              <div class="row" style="gap:7px;align-items:center">
+                <svg class="ic" style="color:var(--pink)"><use href="#i-bell" /></svg>
+                <b style="font-size:13.5px;color:#fff">Notificaciones y vibración</b>
+              </div>
+              <small class="card-sub" style="display:block;margin-top:4px">
+                Avisos rápidos y alertas hápticas de nuevos regalos, seguidores y estado de conexión.
+              </small>
+            </div>
+            <span class="perm-badge is-pending" id="perm-badge-notifications">Comprobando…</span>
+          </div>
+          <div class="row" style="margin-top:10px;gap:8px">
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-request-notifications">
+              <svg class="ic"><use href="#i-bell" /></svg> Solicitar notificaciones
+            </button>
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-test-vibrate">
+              <svg class="ic"><use href="#i-sparkles" /></svg> Probar vibración
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. Acceso a red / internet -->
+        <div class="permission-item" style="padding:10px 0">
+          <div class="row row--between" style="align-items:flex-start">
+            <div style="flex:1;min-width:0;padding-right:12px">
+              <div class="row" style="gap:7px;align-items:center">
+                <svg class="ic" style="color:#4ade80"><use href="#i-wifi" /></svg>
+                <b style="font-size:13.5px;color:#fff">Acceso a red / internet</b>
+              </div>
+              <small class="card-sub" style="display:block;margin-top:4px">
+                Necesario para sincronizar los eventos del Live de TikTok en tiempo real.
+              </small>
+            </div>
+            <span class="perm-badge is-granted" id="perm-badge-network">Concedido</span>
+          </div>
+          <div class="row" style="margin-top:10px;gap:8px">
+            <button class="btn btn--sm btn--ghost" type="button" id="btn-check-network">
+              <svg class="ic"><use href="#i-refresh" /></svg> Comprobar red
+            </button>
+          </div>
+        </div>
+
+        <div class="banner mt-12" id="platform-env-banner" data-kind="info">
+          <svg class="ic"><use href="#i-info" /></svg>
+          <div id="platform-env-text">
+            Comprobando entorno de la app…
+          </div>
+        </div>
       </article>
 
       <div class="section-label">Segundo plano y rendimiento</div>
