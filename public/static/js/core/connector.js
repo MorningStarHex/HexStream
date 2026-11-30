@@ -239,7 +239,7 @@ export function connectBridge(baseUrl, room) {
     if (socket.readyState !== 1) {
       try { socket.close(); } catch (e) { /* noop */ }
     }
-  }, 9000);
+  }, 30000);
 
   socket.addEventListener('open', () => {
     clearTimeout(openTimeout);
@@ -330,12 +330,14 @@ export function connectBridge(baseUrl, room) {
     }
     setConn('connecting', 'Reconectando con el servidor…');
     clearTimeout(connector.retryTimer);
+    connector.retry = Math.min(connector.retry + 1, 5);
+    const retryDelay = Math.min(30000, 3000 * (2 ** Math.max(0, connector.retry - 1)));
     connector.retryTimer = setTimeout(() => {
       if (!connector.manualClose && connector.room) {
         const bUrl = getBridgeBaseUrl();
         connectBridge(bUrl, connector.room);
       }
-    }, 2500);
+    }, retryDelay);
   });
 
   socket.addEventListener('error', () => {
@@ -424,9 +426,7 @@ export function connectDemo(room = 'demo_hex') {
 
 export function disconnect({ silent = false } = {}) {
   stopNativeLive();
-  stopNativeLive();
   connector.manualClose = true;
-  clearTimeout(waitingTimer);
   clearTimeout(waitingTimer);
   connector.mode = null;
   clearTimeout(connector.retryTimer);
