@@ -391,6 +391,9 @@ function updateConnUI() {
 
   const connected = state === 'live' || state === 'demo';
   const isConnecting = state === 'connecting';
+  const profile = store.runtime.profile;
+  const profileName = profile?.nickname ? escapeHTML(profile.nickname) : '';
+  const profileHandle = profile?.uniqueId ? `@${escapeHTML(profile.uniqueId)}` : `@${escapeHTML(store.runtime.room || '')}`;
   if (hero) hero.classList.toggle('is-live', connected);
 
   if (btn) {
@@ -410,8 +413,8 @@ function updateConnUI() {
     if (btnLabel) btnLabel.textContent = 'Detener Live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-volume-x');
     if (label) label.textContent = 'Conectado · En vivo';
-    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || 'live')} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>CONECTADO</span>`;
-    if (meta) meta.textContent = 'Comentarios leyéndose en voz alta en tiempo real.';
+    if (title) title.innerHTML = `${profileName || profileHandle} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>CONECTADO</span>`;
+    if (meta) meta.textContent = `${profileHandle} · Comentarios leyéndose en voz alta en tiempo real.`;
 
     if (banner) {
       banner.style.display = 'block';
@@ -462,8 +465,8 @@ function updateConnUI() {
     if (btnLabel) btnLabel.textContent = 'Conectar al live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
     if (label) label.textContent = 'Esperando inicio del Live…';
-    if (title) title.innerHTML = `@${escapeHTML(store.runtime.room || '')} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>SIN LIVE</span>`;
-    if (meta) meta.textContent = 'El usuario no está en directo. Esperando que inicies tu Live en TikTok… (reintentando automáticamente)';
+    if (title) title.innerHTML = `${profileName || profileHandle} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>SIN LIVE</span>`;
+    if (meta) meta.textContent = `${profileHandle} · El usuario no está en directo. Esperando que inicies tu Live en TikTok… (reintentando automáticamente)`;
 
     if (banner) {
       banner.style.display = 'block';
@@ -1621,6 +1624,7 @@ export function bindUI() {
   /* --- Reacciones del store --- */
   store.on('conn', () => { updateConnUI();
   checkPermissions(); syncPauseUI(); });
+  store.on('profile', () => updateConnUI());
   store.on('queue:change', () => { renderQueue(); });
   store.on('stats', () => updateMetrics());
   store.on('viewers', () => updateMetrics());

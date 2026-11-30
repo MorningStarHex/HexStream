@@ -135,6 +135,7 @@ export const store = {
     conn: 'idle', // idle | connecting | live | error | demo
     connLabel: 'Sin conexión',
     room: '',
+    profile: null,
     viewers: null,
     stats: { comments: 0, gifts: 0, shares: 0, follows: 0, read: 0, skipped: 0 },
     startedAt: 0,

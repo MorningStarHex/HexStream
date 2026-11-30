@@ -279,6 +279,11 @@ export function connectBridge(baseUrl, room) {
       }
       return;
     }
+    if (data.type === 'profile') {
+      store.runtime.profile = data.profile || null;
+      store.emit('profile', store.runtime.profile);
+      return;
+    }
     if (data.type === 'waiting') {
       setConn('waiting', data.message || 'Esperando que inicies Live en TikTok…');
       return;
@@ -443,6 +448,8 @@ export function disconnect({ silent = false } = {}) {
   connector.retry = 0;
   connector.startedAt = 0;
   store.runtime.startedAt = 0;
+  store.runtime.profile = null;
+  store.emit('profile', null);
   store.runtime.viewers = null;
   store.emit('viewers', null);
   resetQueueOnDisconnect();

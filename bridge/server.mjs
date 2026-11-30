@@ -80,6 +80,47 @@ export function describeError(err) {
   return msg === '[object Object]' ? 'Error de conexión con TikTok.' : msg;
 }
 
+// TikTok publica estos datos básicos en el HTML del perfil. No sustituye al
+// WebSocket del Live, pero permite reconocer al usuario aunque la firma del
+// WebSocket esté temporalmente limitada.
+export function parseTikTokProfile(html, room = '') {
+  const source = String(html || '');
+  const marker = '__UNIVERSAL_DATA_FOR_REHYDRATION__';
+  const markerIndex = source.indexOf(marker);
+  if (markerIndex < 0) return null;
+  const start = source.indexOf('>', markerIndex);
+  const end = source.indexOf('</script>', start);
+  if (start < 0 || end < 0) return null;
+  let data;
+  try { data = JSON.parse(source.slice(start + 1, end)); } catch (e) { return null; }
+  const user = data?.__DEFAULT_SCOPE__?.['webapp.user-detail']?.userInfo?.user;
+  if (!user || (!user.uniqueId && !room)) return null;
+  const uniqueId = user.uniqueId || room;
+  return {
+    uniqueId,
+    nickname: user.nickname || uniqueId,
+    avatarUrl: user.avatarLarger || user.avatarMedium || user.avatarThumb || null,
+    verified: Boolean(user.verified),
+    profileUrl: `https://www.tiktok.com/@${uniqueId}`,
+  };
+}
+
+export async function fetchTikTokProfile(room) {
+  const cleanRoom = normalizeRoom(room);
+  if (!cleanRoom) return null;
+  try {
+    const response = await fetch(`https://www.tiktok.com/@${encodeURIComponent(cleanRoom)}`, {
+      headers: {
+        accept: 'text/html,application/xhtml+xml',
+        'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return null;
+    return parseTikTokProfile(await response.text(), cleanRoom);
+  } catch (e) { return null; }
+}
+
 /* ============================================================
    Servidor HTTP (Health check + Status para la app)
    ============================================================ */
@@ -129,9 +170,24 @@ export const server = http.createServer(async (req, res) => {
       live: Boolean(session?.isLive),
       viewers: session?.viewers ?? null,
       title: session?.title ?? null,
+      profile: session?.profile ?? null,
       events: session?.events ?? 0,
       startedAt: session?.startedAt ?? null,
     }));
+    return;
+  }
+
+  // Perfil público de TikTok, sin sesión ni API key.
+  if (url.pathname === '/profile') {
+    const room = normalizeRoom(url.searchParams.get('room'));
+    if (!room) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Falta parámetro ?room=@usuario' }));
+      return;
+    }
+    const profile = await fetchTikTokProfile(room);
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: Boolean(profile), room, profile }));
     return;
   }
 
@@ -178,7 +234,7 @@ export function broadcast(session, obj) {
   for (const client of session.clients) send(client, obj);
 }
 
-wss.on('connection', (client, req) => {
+wss.on('connection', async (client, req) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const room = normalizeRoom(url.searchParams.get('room'));
   const key = url.searchParams.get('key') || '';
@@ -211,6 +267,7 @@ wss.on('connection', (client, req) => {
       conn: null,
       viewers: null,
       title: null,
+      profile: null,
       retryTimer: null,
     };
     state.sessions.set(room, session);
@@ -218,6 +275,11 @@ wss.on('connection', (client, req) => {
 
   session.clients.add(client);
   state.lastRoom = room;
+
+  if (!session.profile) {
+    session.profile = await fetchTikTokProfile(room);
+  }
+  if (session.profile) send(client, { type: 'profile', profile: session.profile });
 
   // Notificar al cliente el estado actual inmediatamente
   if (session.isLive) {
@@ -305,6 +367,11 @@ async function startSession(session) {
 
   if (session.isLive || session.isConnecting) return;
   session.isConnecting = true;
+
+  if (!session.profile) {
+    session.profile = await fetchTikTokProfile(session.room);
+    if (session.profile) broadcast(session, { type: 'profile', profile: session.profile });
+  }
 
   broadcast(session, {
     type: 'status',

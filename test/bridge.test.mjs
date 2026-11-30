@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeRoom, describeError, server, state } from '../bridge/server.mjs';
+import { normalizeRoom, describeError, parseTikTokProfile, server, state } from '../bridge/server.mjs';
 
 test('Bridge normaliza usuarios de TikTok', () => {
   assert.equal(normalizeRoom('@cyberman_o'), 'cyberman_o');
@@ -34,6 +34,37 @@ test('Bridge traduce errores de sala no iniciada a mensajes comprensibles', () =
   const msgGeneric = describeError({ message: 'Algo falló en la red' });
   assert.equal(msgGeneric, 'Algo falló en la red');
   assert.notEqual(describeError({}), '[object Object]');
+});
+
+test('Bridge extrae nombre visible y avatar del perfil público de TikTok', () => {
+  const html = '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'
+    + JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.user-detail': { userInfo: { user: {
+      uniqueId: 'cyberman_o', nickname: 'MorningStar ★', avatarLarger: 'https://cdn/avatar.jpg', verified: false,
+    } } } } })
+    + '</script>';
+  assert.deepEqual(parseTikTokProfile(html), {
+    uniqueId: 'cyberman_o',
+    nickname: 'MorningStar ★',
+    avatarUrl: 'https://cdn/avatar.jpg',
+    verified: false,
+    profileUrl: 'https://www.tiktok.com/@cyberman_o',
+  });
+});
+
+test('Bridge devuelve el perfil público de TikTok desde /profile', async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/profile?room=@cyberman_o`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.room, 'cyberman_o');
+    assert.equal(body.ok, true);
+    assert.equal(body.profile.uniqueId, 'cyberman_o');
+    assert.equal(body.profile.nickname, 'MorningStar ★');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('Endpoint /status informa correctamente el estado de la sala', async () => {
