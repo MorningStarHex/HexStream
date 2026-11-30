@@ -1,3 +1,105 @@
+
+/* ============================================================
+   Tarjeta de Perfil del Creador (TikTok Live)
+   ============================================================ */
+
+export function updateCreatorCard(profile) {
+  const card = document.getElementById('creator-profile-card');
+  const avatarImg = document.getElementById('creator-avatar-img');
+  const avatarDot = document.getElementById('creator-avatar-dot');
+  const nicknameEl = document.getElementById('creator-nickname');
+  const verifiedBadge = document.getElementById('creator-verified-badge');
+  const handleEl = document.getElementById('creator-handle');
+  const statusPill = document.getElementById('creator-status-pill');
+  const statusText = document.getElementById('creator-status-text');
+  const statusHint = document.getElementById('creator-status-hint');
+  const formField = document.getElementById('field-room-input');
+
+  if (!card) return;
+
+  const currentRoom = normalizeRoom(profile?.uniqueId || store.runtime.room || store.settings.room || '');
+
+  if (!currentRoom) {
+    card.style.display = 'none';
+    if (formField) formField.style.display = 'block';
+    return;
+  }
+
+  card.style.display = 'block';
+
+  const nickname = profile?.nickname || store.runtime.profile?.nickname || currentRoom;
+  const handle = profile?.uniqueId ? `@${profile.uniqueId}` : `@${currentRoom}`;
+  const avatarUrl = profile?.avatarUrl || store.runtime.profile?.avatarUrl || '/static/brand/hexstream-mark.png';
+  const verified = Boolean(profile?.verified ?? store.runtime.profile?.verified);
+
+  if (avatarImg) {
+    avatarImg.src = avatarUrl;
+    avatarImg.onerror = () => { avatarImg.src = '/static/brand/hexstream-mark.png'; };
+  }
+  if (nicknameEl) nicknameEl.textContent = nickname;
+  if (handleEl) handleEl.textContent = handle;
+  if (verifiedBadge) verifiedBadge.style.display = verified ? 'inline-grid' : 'none';
+
+  const state = store.runtime.conn;
+  if (state === 'live') {
+    if (avatarDot) avatarDot.className = 'creator-avatar-dot is-live';
+    if (statusPill) statusPill.className = 'creator-status-pill is-live';
+    if (statusText) statusText.textContent = 'EN VIVO - CONECTADO';
+    if (statusHint) statusHint.textContent = 'Transmitiendo en vivo. Leyendo chat y alertas en tiempo real.';
+  } else if (state === 'waiting') {
+    if (avatarDot) avatarDot.className = 'creator-avatar-dot is-waiting';
+    if (statusPill) statusPill.className = 'creator-status-pill is-waiting';
+    if (statusText) statusText.textContent = 'ESPERANDO EL LIVE';
+    if (statusHint) statusHint.textContent = 'Inicia tu Live en TikTok y HexStream se conectará automáticamente.';
+  } else if (state === 'connecting') {
+    if (avatarDot) avatarDot.className = 'creator-avatar-dot is-waiting';
+    if (statusPill) statusPill.className = 'creator-status-pill is-waiting';
+    if (statusText) statusText.textContent = 'CONECTANDO…';
+    if (statusHint) statusHint.textContent = 'Sincronizando con TikTok Live a través del servidor puente…';
+  } else {
+    if (avatarDot) avatarDot.className = 'creator-avatar-dot is-offline';
+    if (statusPill) statusPill.className = 'creator-status-pill is-idle';
+    if (statusText) statusText.textContent = 'LISTO PARA CONECTAR';
+    if (statusHint) statusHint.textContent = 'Toca «Conectar al live» para sincronizar alertas y voz con tu stream.';
+  }
+}
+
+let activeProfilePromise = null;
+export async function lookupCreatorProfile(rawRoom, force = false) {
+  const room = normalizeRoom(rawRoom);
+  if (!room || room.length < 2) return null;
+
+  if (!force && store.runtime.profile?.uniqueId?.toLowerCase() === room.toLowerCase()) {
+    updateCreatorCard(store.runtime.profile);
+    return store.runtime.profile;
+  }
+
+  try {
+    const bridge = getBridgeBaseUrl();
+    const httpBase = bridge.replace(/^wss:\/\//i, 'https://').replace(/^ws:\/\//i, 'http://');
+    const url = `${httpBase}/profile?room=${encodeURIComponent(room)}`;
+    const resp = await fetch(url, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.ok && data.profile) {
+        store.runtime.profile = data.profile;
+        try {
+          localStorage.setItem('hexstream.cached_profile', JSON.stringify(data.profile));
+        } catch (e) {}
+        store.emit('profile', data.profile);
+        updateCreatorCard(data.profile);
+        return data.profile;
+      }
+    }
+  } catch (err) {
+    // Silencioso ante errores de red
+  }
+  return null;
+}
+
 /* ============================================================
    Comprobación y gestión de Permisos de la App
    ============================================================ */
@@ -391,6 +493,7 @@ function updateConnUI() {
 
   const connected = state === 'live' || state === 'demo';
   const isConnecting = state === 'connecting';
+  const isWaiting = state === 'waiting';
   const profile = store.runtime.profile;
   const profileName = profile?.nickname ? escapeHTML(profile.nickname) : '';
   const profileHandle = profile?.uniqueId ? `@${escapeHTML(profile.uniqueId)}` : `@${escapeHTML(store.runtime.room || '')}`;
@@ -398,6 +501,8 @@ function updateConnUI() {
 
   if (btn) {
     btn.classList.toggle('is-live', connected);
+    btn.classList.toggle('is-waiting', isWaiting);
+    btn.classList.toggle('is-connecting', isConnecting);
     btn.disabled = false;
   }
 
@@ -405,12 +510,13 @@ function updateConnUI() {
   if (dot) {
     dot.className = 'status-indicator-dot';
     if (state === 'live') dot.classList.add('is-live');
+    else if (state === 'waiting') dot.classList.add('is-connecting');
     else if (state === 'connecting') dot.classList.add('is-connecting');
     else if (state === 'error') dot.classList.add('is-error');
   }
 
   if (state === 'live') {
-    if (btnLabel) btnLabel.textContent = 'Detener Live';
+    if (btnLabel) btnLabel.textContent = 'Desconectar del Live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-volume-x');
     if (label) label.textContent = 'Conectado · En vivo';
     if (title) title.innerHTML = `${profileName || profileHandle} <span class="live-badge"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>CONECTADO</span>`;
@@ -436,8 +542,8 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = 'Probando sintetizador de voz y sonidos sin Live.';
     }
   } else if (state === 'connecting') {
-    if (btnLabel) btnLabel.textContent = 'Conectando al live…';
-    if (btnIcon) btnIcon.setAttribute('href', '#i-x');
+    if (btnLabel) btnLabel.textContent = 'Conectando… (Cancelar)';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-refresh');
     if (label) label.textContent = 'Conectando con TikTok…';
     if (title) title.textContent = `@${escapeHTML(store.runtime.room || '')}`;
     if (meta) meta.textContent = 'Buscando sala del Live y conectando con el chat…';
@@ -462,17 +568,17 @@ function updateConnUI() {
       if (bannerDesc) bannerDesc.textContent = 'Reconexión automática en espera de red.';
     }
   } else if (state === 'waiting') {
-    if (btnLabel) btnLabel.textContent = 'Conectar al live';
-    if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
+    if (btnLabel) btnLabel.textContent = 'Esperando el LIVE… (Detener)';
+    if (btnIcon) btnIcon.setAttribute('href', '#i-clock');
     if (label) label.textContent = 'Esperando inicio del Live…';
-    if (title) title.innerHTML = `${profileName || profileHandle} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>SIN LIVE</span>`;
-    if (meta) meta.textContent = `${profileHandle} · El usuario no está en directo. Esperando que inicies tu Live en TikTok… (reintentando automáticamente)`;
+    if (title) title.innerHTML = `${profileName || profileHandle} <span class="live-badge" style="background:#f59e0b;display:inline-flex"><span style="width:5px;height:5px;border-radius:50%;background:#fff"></span>ESPERANDO LIVE</span>`;
+    if (meta) meta.textContent = `${profileHandle} · Esperando que inicies tu Live en TikTok… (sincronización activa)`;
 
     if (banner) {
       banner.style.display = 'block';
       if (bannerDot) bannerDot.className = 'live-status-dot is-pulsing';
-      if (bannerTitle) bannerTitle.textContent = `@${escapeHTML(store.runtime.room || '')} no está en directo`;
-      if (bannerDesc) bannerDesc.textContent = 'Inicia tu Live en TikTok. La app se conectará automáticamente apenas empiece.';
+      if (bannerTitle) bannerTitle.textContent = `@${escapeHTML(store.runtime.room || '')} no está en directo aún`;
+      if (bannerDesc) bannerDesc.textContent = 'Inicia tu Live en TikTok. HexStream empezará a leer el chat en cuanto empiece.';
     }
   } else if (state === 'error') {
     if (btnLabel) btnLabel.textContent = 'Conectar al live';
@@ -485,20 +591,19 @@ function updateConnUI() {
       banner.style.display = 'block';
       if (bannerDot) bannerDot.className = 'live-status-dot is-error';
       if (bannerTitle) bannerTitle.textContent = 'Fallo al conectar con el Live';
-      if (bannerDesc) bannerDesc.textContent = store.runtime.connLabel || 'Verifica que el usuario esté transmitiendo en vivo actualmente.';
+      if (bannerDesc) bannerDesc.textContent = store.runtime.connLabel || 'Verifica que el usuario sea correcto y esté transmitiendo.';
     }
   } else {
-    const inputVal = $('#room-input')?.value.trim();
-    const hasSaved = Boolean(inputVal || store.settings.room);
     if (btnLabel) btnLabel.textContent = 'Conectar al live';
     if (btnIcon) btnIcon.setAttribute('href', '#i-zap');
     if (label) label.textContent = 'Listo para conectar';
-    if (title) title.textContent = 'Conectar a TikTok Live';
-    if (meta) meta.textContent = 'Escribe tu usuario de TikTok exactamente como aparece en tu perfil para sincronizar tu Live.';
+    if (title) title.textContent = profileName ? `${profileName}` : 'Conectar a TikTok Live';
+    if (meta) meta.textContent = profileHandle ? `${profileHandle} · Toca «Conectar al live» para sincronizar.` : 'Escribe tu usuario de TikTok o pega el enlace de tu Live.';
 
     if (banner) banner.style.display = 'none';
   }
 
+  updateCreatorCard(store.runtime.profile);
   updateMetrics();
 }
 
@@ -995,6 +1100,7 @@ export function startSession() {
   }
   setPath('room', room);
   setRoom(room);
+  lookupCreatorProfile(room);
   connectBridge(bridge, room);
 }
 
@@ -1009,6 +1115,7 @@ export function autoConnectSession(room) {
 
   setPath('room', cleanRoom);
   setRoom(cleanRoom);
+  lookupCreatorProfile(cleanRoom);
   const bridge = getBridgeBaseUrl();
   connectBridge(bridge, cleanRoom, { auto: true });
 }
@@ -1026,7 +1133,7 @@ function toggleSession() {
   lastToggleAt = now;
 
   const state = store.runtime.conn;
-  if (state === 'live' || state === 'demo') {
+  if (state === 'live' || state === 'demo' || state === 'waiting' || state === 'connecting') {
     stopSession();
   } else {
     startSession();
@@ -1105,6 +1212,7 @@ export function bindUI() {
   const detectedName = $('#detected-user-name');
   const hintText = $('#connect-hint-text');
 
+  let profileDebounceTimer = null;
   function handleRoomExtraction(rawVal) {
     const val = (rawVal || '').trim();
     const clean = normalizeRoom(val);
@@ -1114,12 +1222,37 @@ export function bindUI() {
         if (detectedName) detectedName.textContent = `@${clean}`;
       }
       if (hintText) hintText.innerHTML = `Listo para conectar a <b style="color:#4ade80">@${clean}</b>`;
+      clearTimeout(profileDebounceTimer);
+      profileDebounceTimer = setTimeout(() => {
+        lookupCreatorProfile(clean);
+      }, 380);
     } else {
       if (detectedBadge) detectedBadge.hidden = true;
       if (hintText) hintText.innerHTML = `Acepta <b style="color:#d8b4fe">@usuario</b> o enlace <b style="color:#d8b4fe">tiktok.com/@usuario/live</b>`;
     }
     return clean;
   }
+
+  $('#btn-change-user')?.addEventListener('click', () => {
+    const formField = document.getElementById('field-room-input');
+    const input = document.getElementById('room-input');
+    if (formField) {
+      const isHidden = formField.style.display === 'none';
+      formField.style.display = isHidden ? 'block' : 'none';
+      if (isHidden) {
+        input?.focus();
+        input?.select();
+      }
+    }
+  });
+
+  $('#btn-lookup-user')?.addEventListener('click', () => {
+    const input = document.getElementById('room-input');
+    const clean = normalizeRoom(input?.value || '');
+    if (clean) {
+      lookupCreatorProfile(clean, true);
+    }
+  });
 
   form?.addEventListener('submit', (e) => {
     e.preventDefault();

@@ -1,4 +1,42 @@
 
+let statusWatchdogTimer = null;
+function startStatusWatchdog(room) {
+  stopStatusWatchdog();
+  if (!room) return;
+  statusWatchdogTimer = setInterval(async () => {
+    if (connector.manualClose || store.runtime.conn !== 'waiting') {
+      stopStatusWatchdog();
+      return;
+    }
+    try {
+      const bUrl = store.settings.bridgeUrl || 'wss://hexstream.onrender.com';
+      const httpBase = bUrl.replace(/^wss:\/\//i, 'https://').replace(/^ws:\/\//i, 'http://');
+      const url = `${httpBase}/status?room=${encodeURIComponent(room)}`;
+      const resp = await fetch(url, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.live) {
+          stopStatusWatchdog();
+          connectBridge(bUrl, room);
+        }
+      }
+    } catch (e) {
+      // silencioso
+    }
+  }, 10000);
+}
+
+function stopStatusWatchdog() {
+  if (statusWatchdogTimer) {
+    clearInterval(statusWatchdogTimer);
+    statusWatchdogTimer = null;
+  }
+}
+
+
 function startNativeLive(room) {
   try {
     if (window.Capacitor?.Plugins?.HexstreamLive) {
@@ -107,6 +145,11 @@ export const connector = {
 function setConn(state, label) {
   store.runtime.conn = state;
   store.runtime.connLabel = label;
+  if (state === 'waiting') {
+    startStatusWatchdog(connector.room);
+  } else if (state === 'live' || state === 'idle' || state === 'error') {
+    stopStatusWatchdog();
+  }
   store.emit('conn', { state, label });
 }
 
@@ -517,6 +560,7 @@ export function connectDemo(room = 'demo_hex') {
    ============================================================ */
 
 export function disconnect({ silent = false } = {}) {
+  stopStatusWatchdog();
   stopNativeLive();
   connector.manualClose = true;
   clearTimeout(waitingTimer);
@@ -535,8 +579,7 @@ export function disconnect({ silent = false } = {}) {
   connector.retry = 0;
   connector.startedAt = 0;
   store.runtime.startedAt = 0;
-  store.runtime.profile = null;
-  store.emit('profile', null);
+  // Mantener store.runtime.profile para que el avatar y nombre sigan visibles en UI
   store.runtime.viewers = null;
   store.emit('viewers', null);
   resetQueueOnDisconnect();

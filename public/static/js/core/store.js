@@ -7,7 +7,7 @@ const KEY = 'hexstream.settings.v1';
 
 export const DEFAULT_SETTINGS = {
   version: 1,
-  room: '',
+  room: 'cyberman_o',
   source: 'bridge', // 'bridge' = Live real | 'demo' = pruebas
   bridgeUrl: 'wss://hexstream.onrender.com',
   autoConnect: true,
@@ -138,7 +138,7 @@ export const store = {
   runtime: {
     conn: 'idle', // idle | connecting | live | error | demo
     connLabel: 'Sin conexión',
-    room: '',
+    room: 'cyberman_o',
     profile: null,
     viewers: null,
     stats: { comments: 0, gifts: 0, shares: 0, follows: 0, read: 0, skipped: 0 },

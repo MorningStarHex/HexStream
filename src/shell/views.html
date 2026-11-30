@@ -41,20 +41,56 @@
           </div>
 
           <div class="connect-area">
+            <!-- Tarjeta de Perfil Reconocido de TikTok (Estilo Base44 / Cryam Live) -->
+            <div class="creator-profile-card" id="creator-profile-card" style="display:none">
+              <div class="creator-profile-top">
+                <div class="creator-avatar-ring">
+                  <img id="creator-avatar-img" class="creator-avatar-img" src="/static/brand/hexstream-mark.png" alt="Perfil TikTok" />
+                  <span class="creator-avatar-dot is-waiting" id="creator-avatar-dot"></span>
+                </div>
+                <div class="creator-profile-meta">
+                  <div class="creator-name-row">
+                    <span class="creator-nickname" id="creator-nickname">MorningStar ★</span>
+                    <span class="creator-verified-badge" id="creator-verified-badge" style="display:none" title="Verificado">✓</span>
+                  </div>
+                  <span class="creator-handle" id="creator-handle">@cyberman_o</span>
+                </div>
+                <button type="button" class="btn-change-user" id="btn-change-user" title="Cambiar usuario de TikTok">
+                  <svg class="ic" style="width:13px;height:13px"><use href="#i-chevron-left" /></svg>
+                  <span>Cambiar</span>
+                </button>
+              </div>
+              <div class="creator-profile-status" id="creator-profile-status">
+                <div class="row row--between" style="align-items:center;margin-bottom:4px">
+                  <span class="creator-status-pill is-waiting" id="creator-status-pill">
+                    <span class="status-pulse-dot" id="creator-pulse-dot"></span>
+                    <span id="creator-status-text">Esperando el LIVE</span>
+                  </span>
+                </div>
+                <p class="creator-status-hint" id="creator-status-hint">
+                  Inicia tu Live en TikTok y HexStream se conectará automáticamente.
+                </p>
+              </div>
+            </div>
+
             <form id="connect-form" autocomplete="off" novalidate>
-              <div class="field">
+              <div class="field" id="field-room-input" style="position:relative">
                 <span class="at" aria-hidden="true">@</span>
                 <input
                   id="room-input"
                   name="room"
                   type="text"
                   inputmode="text"
-                  placeholder="usuario"
+                  placeholder="usuario o enlace de Live"
                   aria-label="Usuario de TikTok"
                   spellcheck="false"
                   autocapitalize="none"
                   autocorrect="off"
+                  style="padding-right:48px"
                 />
+                <button type="button" id="btn-lookup-user" class="btn-inline-lookup" title="Reconocer perfil" aria-label="Reconocer perfil">
+                  <svg class="ic" style="width:15px;height:15px"><use href="#i-search" /></svg>
+                </button>
               </div>
 
               <button class="btn-neon" id="btn-connect" type="button" style="margin-top:14px">

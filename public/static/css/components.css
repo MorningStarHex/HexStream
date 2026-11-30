@@ -1929,3 +1929,234 @@ details[open] .collapsible-summary .chevron {
   color: #f87171;
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
+
+/* ============================================================
+   Tarjeta de Perfil del Creador (Estilo Base44 / Cryam Live)
+   ============================================================ */
+
+.creator-profile-card {
+  background: linear-gradient(135deg, rgba(24, 15, 52, 0.95) 0%, rgba(13, 10, 28, 0.98) 100%);
+  border: 1px solid rgba(217, 70, 239, 0.32);
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 0 20px -8px rgba(217, 70, 239, 0.25);
+  animation: fade-scale-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.creator-profile-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.creator-avatar-ring {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+}
+
+.creator-avatar-img {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e879f9;
+  background: #18132d;
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.45);
+}
+
+.creator-avatar-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #0d0a1c;
+  background: #f59e0b;
+}
+
+.creator-avatar-dot.is-live {
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+}
+
+.creator-avatar-dot.is-waiting {
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+  animation: dot-pulse 1.4s infinite ease-in-out;
+}
+
+.creator-avatar-dot.is-offline {
+  background: #94a3b8;
+}
+
+.creator-profile-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.creator-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.creator-nickname {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.creator-verified-badge {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #38bdf8;
+  color: #06050d;
+  font-size: 10px;
+  font-weight: 900;
+  display: inline-grid;
+  place-items: center;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}
+
+.creator-handle {
+  display: block;
+  font-size: 13px;
+  color: #a78bfa;
+  font-weight: 600;
+  margin-top: 1px;
+}
+
+.btn-change-user {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-change-user:active {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.creator-profile-status {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.creator-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.creator-status-pill.is-waiting {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.creator-status-pill.is-live {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.25);
+}
+
+.creator-status-pill.is-idle {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.status-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.creator-status-pill.is-waiting .status-pulse-dot {
+  animation: dot-pulse 1.3s infinite ease-in-out;
+}
+
+.creator-status-pill.is-live .status-pulse-dot {
+  animation: dot-pulse 1s infinite ease-in-out;
+}
+
+.creator-status-hint {
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.btn-inline-lookup {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(139, 92, 246, 0.2);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #c084fc;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-inline-lookup:active {
+  transform: translateY(-50%) scale(0.94);
+  background: rgba(139, 92, 246, 0.4);
+}
+
+/* Estado Waiting y Connecting para btn-neon */
+.btn-neon.is-waiting {
+  background: linear-gradient(100deg, #78350f, #d97706 45%, #a855f7 90%) !important;
+  box-shadow: 0 16px 34px -16px rgba(245, 158, 11, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.22) inset !important;
+  animation: neon-waiting-pulse 2s infinite ease-in-out !important;
+}
+
+.btn-neon.is-connecting {
+  background: linear-gradient(100deg, #1e1b4b, #4338ca 50%, #6366f1) !important;
+  box-shadow: 0 16px 34px -16px rgba(99, 102, 241, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.14) inset !important;
+}
+
+@keyframes neon-waiting-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 14px 30px -14px rgba(245, 158, 11, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.22) inset;
+  }
+  50% {
+    transform: scale(1.015);
+    box-shadow: 0 20px 42px -10px rgba(245, 158, 11, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+  }
+}

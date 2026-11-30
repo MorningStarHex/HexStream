@@ -5,17 +5,39 @@
 
 import { store } from './core/store.js';
 import { tts, unlockAudio, isTtsSupported } from './core/audio.js';
-import { bindUI, syncAll, goto, startUptimeTicker, toast, autoConnectSession } from './ui.js';
+import {
+  bindUI,
+  syncAll,
+  goto,
+  startUptimeTicker,
+  toast,
+  autoConnectSession,
+  lookupCreatorProfile,
+  updateCreatorCard,
+} from './ui.js';
 
 function boot() {
   store.load();
   tts.init();
+
+  // Warmup preventivo del servidor Render en segundo plano
+  try {
+    fetch('https://hexstream.onrender.com/health', { mode: 'cors' }).catch(() => {});
+  } catch (e) {
+    /* silencioso */
+  }
 
   // Pintar estado inicial antes de enlazar (evita parpadeos)
   syncAll();
   bindUI();
   syncAll();
   startUptimeTicker();
+
+  // Cargar perfil cacheado inmediatamente
+  if (store.runtime.profile) {
+    updateCreatorCard(store.runtime.profile);
+  }
+
   // Mini animación de entrada / Splash
   const splash = document.getElementById('splash-intro');
   if (splash) {
@@ -23,7 +45,6 @@ function boot() {
     setTimeout(hideSplash, 1400);
     splash.addEventListener('click', hideSplash, { once: true });
   }
-
 
   // Vista desde la URL (?view=queue)
   const params = new URLSearchParams(location.search);
@@ -56,15 +77,17 @@ function boot() {
     tts.stop();
   });
 
-  // Auto-conectar al abrir si ya hay un @usuario guardado
-  const savedRoom = (store.settings.room || '').trim().replace(/^@+/, '');
-  if (savedRoom && store.settings.autoConnect !== false) {
-    setTimeout(() => {
-      autoConnectSession(savedRoom);
-    }, 1200);
+  // Reconocimiento y auto-conexión del creador
+  const savedRoom = (store.settings.room || 'cyberman_o').trim().replace(/^@+/, '');
+  if (savedRoom) {
+    lookupCreatorProfile(savedRoom);
+    if (store.settings.autoConnect !== false) {
+      setTimeout(() => {
+        autoConnectSession(savedRoom);
+      }, 1200);
+    }
   }
 
-  // Recuperar el estado "conectado" sólo informativo: nunca re-conectamos solos
   store.emit('boot', store.settings);
 }
 
