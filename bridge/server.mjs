@@ -136,6 +136,83 @@ export const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Endpoint de Server-Sent Events (SSE): /events?uniqueId=@usuario o /sse?uniqueId=@usuario
+  if (url.pathname === '/events' || url.pathname === '/sse') {
+    const room = normalizeRoom(url.searchParams.get('uniqueId') || url.searchParams.get('room'));
+    if (!room) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Falta parametro ?uniqueId=@usuario o ?room=@usuario' }));
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.write(': ping\n\n');
+
+    let session = state.sessions.get(room);
+    if (!session) {
+      session = {
+        room,
+        clients: new Set(),
+        sseClients: new Set(),
+        startedAt: Date.now(),
+        events: 0,
+        demo: DEMO,
+        isLive: false,
+        isConnecting: false,
+        conn: null,
+        viewers: null,
+        title: null,
+        profile: null,
+        retryTimer: null,
+      };
+      state.sessions.set(room, session);
+    }
+    if (!session.sseClients) session.sseClients = new Set();
+    session.sseClients.add(res);
+
+    if (session.isLive) {
+      res.write('data: ' + JSON.stringify({
+        type: 'connected',
+        room,
+        roomId: session.conn?.roomId || session.roomId || null,
+        isLive: true,
+        viewers: session.viewers,
+        title: session.title,
+        startedAt: session.startedAt,
+      }) + '\n\n');
+    } else {
+      res.write('data: ' + JSON.stringify({
+        type: 'status',
+        status: session.isConnecting ? 'connecting' : 'waiting',
+        room,
+        message: session.isConnecting ? 'Buscando sala del Live en TikTok...' : ('Esperando que @' + room + ' inicie Live en TikTok...'),
+      }) + '\n\n');
+      if (!session.isConnecting && !session.isLive) {
+        startSession(session).catch(() => {});
+      }
+    }
+
+    const sseHeartbeat = setInterval(() => {
+      try { res.write(': ping\n\n'); } catch (e) { clearInterval(sseHeartbeat); }
+    }, 15000);
+
+    req.on('close', () => {
+      clearInterval(sseHeartbeat);
+      session.sseClients.delete(res);
+      if (session.clients.size === 0 && session.sseClients.size === 0) {
+        setTimeout(() => {
+          const s = state.sessions.get(room);
+          if (s && s.clients.size === 0 && s.sseClients.size === 0) stopSession(s);
+        }, TTL_MS / 3).unref?.();
+      }
+    });
+    return;
+  }
+
   // 1. Health check (para Render.com y verificaciones)
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
@@ -156,7 +233,7 @@ export const server = http.createServer(async (req, res) => {
 
   // 2. Consulta de estado del Live por HTTP: /status?room=@usuario
   if (url.pathname === '/status') {
-    const room = normalizeRoom(url.searchParams.get('room'));
+    const room = normalizeRoom(url.searchParams.get('uniqueId') || url.searchParams.get('room'));
     if (!room) {
       res.writeHead(400, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: false, error: 'Falta parámetro ?room=@usuario' }));
@@ -179,7 +256,7 @@ export const server = http.createServer(async (req, res) => {
 
   // Perfil público de TikTok, sin sesión ni API key.
   if (url.pathname === '/profile') {
-    const room = normalizeRoom(url.searchParams.get('room'));
+    const room = normalizeRoom(url.searchParams.get('uniqueId') || url.searchParams.get('room'));
     if (!room) {
       res.writeHead(400, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: false, error: 'Falta parámetro ?room=@usuario' }));
@@ -231,12 +308,20 @@ function send(client, obj) {
 }
 
 export function broadcast(session, obj) {
-  for (const client of session.clients) send(client, obj);
+  if (session.clients) {
+    for (const client of session.clients) send(client, obj);
+  }
+  if (session.sseClients) {
+    const raw = "data: " + JSON.stringify(obj) + "\n\n";
+    for (const res of session.sseClients) {
+      try { res.write(raw); } catch (e) { session.sseClients.delete(res); }
+    }
+  }
 }
 
 wss.on('connection', async (client, req) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const room = normalizeRoom(url.searchParams.get('room'));
+  const room = normalizeRoom(url.searchParams.get('uniqueId') || url.searchParams.get('room'));
   const key = url.searchParams.get('key') || '';
 
   if (BRIDGE_KEY && key !== BRIDGE_KEY) {
@@ -259,6 +344,7 @@ wss.on('connection', async (client, req) => {
     session = {
       room,
       clients: new Set(),
+      sseClients: new Set(),
       startedAt: Date.now(),
       events: 0,
       demo: DEMO,
@@ -287,6 +373,7 @@ wss.on('connection', async (client, req) => {
       type: 'connected',
       room,
       isLive: true,
+      roomId: session.conn?.roomId || session.roomId || null,
       viewers: session.viewers,
       title: session.title,
       startedAt: session.startedAt,
@@ -455,6 +542,7 @@ async function startSession(session) {
       type: 'connected',
       room: session.room,
       isLive: true,
+      roomId: session.conn?.roomId || session.roomId || null,
       viewers: session.viewers,
       title: session.title,
       startedAt: session.startedAt,
@@ -528,33 +616,41 @@ function wireEvents(session, connection) {
 
   // 1. Comentarios de chat
   connection.on('chat', (data) => {
+    const user = data.uniqueId || data.nickname || 'anónimo';
+    const comment = data.comment || '';
     push({
-      type: 'comment',
-      user: data.uniqueId || data.nickname || 'anónimo',
+      type: 'chat',
+      user,
+      comment,
+      text: comment,
       nickname: data.nickname || null,
-      text: data.comment || '',
       avatarUrl: data.profilePictureUrl || null,
       isFollower: data.isFollower === true || data.followRole === 1,
       followRole: data.followRole ?? null,
       isSubscriber: data.isSubscriber === true || data.isSubscriber === 1,
       isModerator: data.isModerator === true || data.isModerator === 1,
+      timestamp: Date.now(),
       ts: Date.now(),
     });
   });
 
   // 2. Regalos recibidos
   connection.on('gift', (data) => {
-    if (data.giftType === 1 && !data.repeatEnd) return;
-    const coins = data.diamondCount && data.repeatCount
-      ? data.diamondCount * data.repeatCount
-      : (data.diamondCount || 0);
+    const count = data.repeatCount || 1;
+    const diamonds = data.diamondCount || 0;
+    const coins = diamonds && count ? diamonds * count : (diamonds || 0);
     push({
       type: 'gift',
       user: data.uniqueId || 'alguien',
       giftName: data.giftName || data.giftDetails?.giftName || 'un regalo',
-      count: data.repeatCount || 1,
+      repeatCount: count,
+      count,
+      diamondCount: diamonds,
       coins,
+      isCombo: !data.repeatEnd,
+      repeatEnd: Boolean(data.repeatEnd),
       avatarUrl: data.profilePictureUrl || null,
+      timestamp: Date.now(),
       ts: Date.now(),
     });
   });
@@ -583,7 +679,8 @@ function wireEvents(session, connection) {
   // 6. Fin de transmisión
   connection.on('streamEnd', () => {
     session.isLive = false;
-    push({ type: 'closed', message: 'El Live ha finalizado.' });
+    push({ type: 'streamEnd', message: 'El Live ha finalizado.', timestamp: Date.now() });
+    push({ type: 'closed', message: 'El Live ha finalizado.', timestamp: Date.now() });
     broadcast(session, {
       type: 'waiting',
       room: session.room,
@@ -603,6 +700,7 @@ function wireEvents(session, connection) {
   connection.on('disconnected', () => {
     session.isLive = false;
     log(`desconectado de @${session.room}`);
+    push({ type: 'disconnected', message: 'Live desconectado.', timestamp: Date.now() });
     broadcast(session, {
       type: 'waiting',
       room: session.room,

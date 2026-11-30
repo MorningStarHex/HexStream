@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = {
       enabled: true,
       template: '¡[Usuario] envió [Cantidad] [Regalo]!',
       sound: 'gift',
+      readWithTts: true,
       minCoins: 0,
       ranges: [
         { id: 'r1', min: 1, max: 4, sound: 'coin', label: 'Regalo pequeño' },
@@ -51,12 +52,15 @@ export const DEFAULT_SETTINGS = {
       enabled: true,
       template: '[Usuario] compartió el Live',
       sound: 'share',
+      readWithTts: true,
     },
     follow: {
       enabled: true,
       template: '¡Gracias por seguir, [Usuario]!',
       sound: 'follow',
+      readWithTts: true,
     },
+    readWithTts: true,
     volume: 0.8,
     onScreen: true,
     cooldown: true,
@@ -263,8 +267,9 @@ export function initials(name) {
 
 
 export function getBridgeBaseUrl() {
-  const envUrl = (typeof window !== 'undefined' && window.__HEXSTREAM_ENV__?.VITE_BRIDGE_URL)
-    || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_BRIDGE_URL);
+  const envUrl =
+    (typeof window !== 'undefined' && (window.__HEXSTREAM_ENV__?.VITE_TIKTOK_BRIDGE_URL || window.__HEXSTREAM_ENV__?.VITE_BRIDGE_URL)) ||
+    (typeof import.meta !== 'undefined' && (import.meta.env?.VITE_TIKTOK_BRIDGE_URL || import.meta.env?.VITE_BRIDGE_URL));
 
   let raw = envUrl || store?.settings?.bridgeUrl || 'wss://hexstream.onrender.com';
   let trimmed = String(raw).trim();
@@ -275,27 +280,25 @@ export function getBridgeBaseUrl() {
     trimmed = 'wss://hexstream.onrender.com';
   }
 
-  if (typeof location !== 'undefined' && location.protocol === 'https:') {
-    if (trimmed.startsWith('ws://') && !trimmed.includes('localhost') && !trimmed.includes('127.0.0.1')) {
-      trimmed = trimmed.replace(/^ws:\/\//i, 'wss://');
-    } else if (trimmed.startsWith('http://') && !trimmed.includes('localhost') && !trimmed.includes('127.0.0.1')) {
-      trimmed = trimmed.replace(/^http:\/\//i, 'wss://');
-    } else if (trimmed.startsWith('https://')) {
-      trimmed = trimmed.replace(/^https:\/\//i, 'wss://');
+  // Si el usuario especificó ruta de eventos SSE (/events o /sse), respetar HTTP/HTTPS
+  if (trimmed.includes('/events') || trimmed.includes('/sse')) {
+    if (trimmed.startsWith('ws://')) trimmed = trimmed.replace(/^ws:\/\//i, 'http://');
+    else if (trimmed.startsWith('wss://')) trimmed = trimmed.replace(/^wss:\/\//i, 'https://');
+    else if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      trimmed = `https://${trimmed.replace(/^\/+/, '')}`;
     }
   } else {
+    // Normalizar a WebSocket (wss:// o ws://)
     if (trimmed.startsWith('https://')) {
       trimmed = trimmed.replace(/^https:\/\//i, 'wss://');
     } else if (trimmed.startsWith('http://')) {
       trimmed = trimmed.replace(/^http:\/\//i, 'ws://');
-    }
-  }
-
-  if (!trimmed.startsWith('ws://') && !trimmed.startsWith('wss://')) {
-    if (typeof location !== 'undefined' && location.protocol === 'https:') {
-      trimmed = `wss://${trimmed.replace(/^\/+/, '')}`;
-    } else {
-      trimmed = `ws://${trimmed.replace(/^\/+/, '')}`;
+    } else if (!trimmed.startsWith('ws://') && !trimmed.startsWith('wss://')) {
+      if (typeof location !== 'undefined' && location.protocol === 'https:') {
+        trimmed = `wss://${trimmed.replace(/^\/+/, '')}`;
+      } else {
+        trimmed = `ws://${trimmed.replace(/^\/+/, '')}`;
+      }
     }
   }
 

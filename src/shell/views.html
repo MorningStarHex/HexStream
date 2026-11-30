@@ -107,6 +107,36 @@
           </div>
         </article>
 
+        <!-- Simulación de eventos de prueba (TTS y alertas sonoras) -->
+        <div class="section-label">Simular eventos de prueba</div>
+        <article class="card">
+          <p class="card-sub" style="margin-top:0;margin-bottom:12px">
+            Verifica el funcionamiento del lector de voz TTS y los sonidos sin necesidad de estar en vivo en TikTok:
+          </p>
+          <div class="test-events-grid" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px">
+            <button class="btn btn--sm" id="btn-sim-chat" type="button" style="justify-content:center;gap:6px">
+              <svg class="ic" style="color:#38bdf8"><use href="#i-mic" /></svg>
+              <span>Probar Chat</span>
+            </button>
+            <button class="btn btn--sm" id="btn-sim-gift" type="button" style="justify-content:center;gap:6px">
+              <svg class="ic" style="color:#f43f5e"><use href="#i-gift" /></svg>
+              <span>Probar Regalo</span>
+            </button>
+            <button class="btn btn--sm" id="btn-sim-follow" type="button" style="justify-content:center;gap:6px">
+              <svg class="ic" style="color:#a855f7"><use href="#i-heart" /></svg>
+              <span>Probar Seguidor</span>
+            </button>
+            <button class="btn btn--sm" id="btn-sim-share" type="button" style="justify-content:center;gap:6px">
+              <svg class="ic" style="color:#2dd4bf"><use href="#i-sparkles" /></svg>
+              <span>Probar Compartir</span>
+            </button>
+          </div>
+          <button class="btn btn--ghost btn--sm" id="btn-sim-burst" type="button" style="width:100%;margin-top:10px;justify-content:center;gap:8px">
+            <svg class="ic" style="color:#f0abfc"><use href="#i-zap" /></svg>
+            <span>Simular ráfaga completa de prueba</span>
+          </button>
+        </article>
+
         <div class="section-label">Actividad reciente</div>
         <ol class="queue queue--compact" id="recent-list" aria-live="polite"></ol>
 
@@ -129,7 +159,7 @@
                 <svg class="ic" style="color:#f0abfc"><use href="#i-mic" /></svg>
                 Lectura de comentarios
               </h3>
-              <p class="card-sub">Solo los comentarios del chat se leen en voz alta.</p>
+              <p class="card-sub">Lectura automática en voz alta de comentarios y alertas en tiempo real.</p>
             </div>
             <button class="switch" id="tts-toggle" type="button" role="switch" aria-checked="true" aria-label="Activar lectura de comentarios"></button>
           </div>
@@ -275,8 +305,8 @@
       <!-- ══════════ ALERTAS ══════════ -->
       <section class="view" id="view-alerts" data-view="alerts">
         <div class="banner" style="margin-bottom:14px">
-          <svg class="ic"><use href="#i-volume-x" /></svg>
-          <div><b>Solo sonido, sin voz.</b> Estos avisos no pasan por el TTS. Cada tipo de evento tiene su propio sonido de notificación.</div>
+          <svg class="ic" style="color:#22d3ee"><use href="#i-volume" /></svg>
+          <div><b>Sonido y voz sincronizados.</b> Cada evento dispara su sonido personalizado y se anuncia en el sintetizador TTS evitando repeticiones innecesarias.</div>
         </div>
 
         <article class="rule" data-kind="gift" data-enabled="true" id="rule-gift">

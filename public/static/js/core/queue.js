@@ -158,7 +158,111 @@ export function addComment({ user, text, avatarUrl = null, extra = {} }) {
   return item;
 }
 
-/** Alertas: nunca se leen, solo suenan (y se marcan en la cola). */
+const activeGiftCombos = new Map(); // key: user::giftName -> { count, timer, item }
+
+function enqueueAlertTTS(kind, payload, displayText) {
+  const alertsCfg = store.settings.alerts;
+  if (!alertsCfg || alertsCfg.readWithTts === false || !store.settings.tts.enabled) return;
+  if (alertsCfg[kind] && alertsCfg[kind].readWithTts === false) return;
+
+  if (kind === 'gift') {
+    const key = `${String(payload.user || '').toLowerCase()}::${String(payload.giftName || 'regalo').toLowerCase()}`;
+    const count = Number(payload.count || payload.repeatCount || 1);
+    const existing = activeGiftCombos.get(key);
+
+    if (existing) {
+      existing.count = Math.max(existing.count, count);
+      clearTimeout(existing.timer);
+
+      // Si el ítem ya fue insertado en cola y no ha empezado a hablar, actualizarlo en vivo
+      if (existing.item && existing.item.status === 'queued') {
+        const updatedDisplay = renderTemplate(alertsCfg.gift.template, {
+          ...payload,
+          count: existing.count,
+        });
+        existing.item.text = updatedDisplay;
+        existing.item.spoken = updatedDisplay;
+        store.emit('queue:change', items);
+      }
+
+      if (payload.repeatEnd) {
+        activeGiftCombos.delete(key);
+      } else {
+        existing.timer = setTimeout(() => {
+          activeGiftCombos.delete(key);
+        }, 1600);
+      }
+      return;
+    }
+
+    const spoken = renderTemplate(alertsCfg.gift.template, {
+      ...payload,
+      count,
+    });
+
+    const item = {
+      id: `a_tts_${++seq}`,
+      kind: 'alert_tts',
+      alertKind: 'gift',
+      user: payload.user || 'Alguien',
+      initials: initials(payload.user),
+      avatarUrl: payload.avatarUrl || null,
+      text: spoken,
+      spoken,
+      norm: spoken.toLowerCase(),
+      status: 'queued',
+      at: Date.now(),
+      extra: payload,
+    };
+
+    const comboEntry = {
+      count,
+      item,
+      timer: null,
+    };
+
+    if (!payload.repeatEnd && (payload.isCombo || count >= 1)) {
+      comboEntry.timer = setTimeout(() => {
+        activeGiftCombos.delete(key);
+      }, 1600);
+    }
+    activeGiftCombos.set(key, comboEntry);
+
+    push(item);
+    trimQueue();
+    pump();
+    return;
+  }
+
+  // Para follow y share: anti-spam por usuario (20 s)
+  const userKey = `${kind}::${String(payload.user || '').toLowerCase()}`;
+  const now = Date.now();
+  if (recentText.has(userKey) && now - recentText.get(userKey).at < 20000) {
+    return;
+  }
+  recentText.set(userKey, { at: now });
+
+  const spoken = displayText || renderTemplate(alertsCfg[kind]?.template, payload);
+  const item = {
+    id: `a_tts_${++seq}`,
+    kind: 'alert_tts',
+    alertKind: kind,
+    user: payload.user || 'Alguien',
+    initials: initials(payload.user),
+    avatarUrl: payload.avatarUrl || null,
+    text: spoken,
+    spoken,
+    norm: spoken.toLowerCase(),
+    status: 'queued',
+    at: now,
+    extra: payload,
+  };
+  push(item);
+  trimQueue();
+  pump();
+}
+
+/** Alertas: reproducen sonido y pasan al sintetizador TTS de forma limpia. */
 export function addAlert(kind, payload = {}) {
   const cfg = store.settings.alerts[kind];
   if (!cfg || !cfg.enabled) {
@@ -224,6 +328,10 @@ export function addAlert(kind, payload = {}) {
   store.runtime.stats[kind === 'gift' ? 'gifts' : kind === 'share' ? 'shares' : 'follows'] += 1;
   store.emit('stats', store.runtime.stats);
   store.emit('alert', { kind, item, display, payload });
+
+  // Disparar lectura por voz TTS limpia evitando duplicados de combos
+  enqueueAlertTTS(kind, payload, display);
+
   return item;
 }
 
@@ -247,7 +355,7 @@ function pump() {
   if (!store.settings.tts.enabled) return;
   if (reading) return;
 
-  const next = items.find((it) => it.status === 'queued' && it.kind === 'comment');
+  const next = items.find((it) => it.status === 'queued' && (it.kind === 'comment' || it.kind === 'alert_tts'));
   if (!next) {
     store.emit('queue:change', items);
     return;
@@ -257,7 +365,7 @@ function pump() {
 
 async function consume() {
   consumeLock = true;
-  const next = items.find((it) => it.status === 'queued' && it.kind === 'comment');
+  const next = items.find((it) => it.status === 'queued' && (it.kind === 'comment' || it.kind === 'alert_tts'));
   if (!next) {
     consumeLock = false;
     reading = false;
@@ -270,7 +378,9 @@ async function consume() {
   store.emit('queue:change', items);
   store.emit('speak:item', next);
 
-  const spoken = `@${next.user} dice: ${next.spoken || stripEmoji(next.text)}`;
+  const spoken = next.kind === 'comment'
+    ? `@${next.user} dice: ${next.spoken || stripEmoji(next.text)}`
+    : `${next.spoken || next.text}`;
   await tts.speak(spoken);
 
   const stillThere = items.find((it) => it.id === next.id);
@@ -398,6 +508,10 @@ export function getLastReadAt() {
 export function resetQueueOnDisconnect() {
   clearAll();
   for (const k of ALERT_KINDS) lastAlertAt[k] = 0;
+  for (const entry of activeGiftCombos.values()) {
+    if (entry.timer) clearTimeout(entry.timer);
+  }
+  activeGiftCombos.clear();
   recentText.clear();
 }
 

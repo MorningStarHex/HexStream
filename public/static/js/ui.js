@@ -80,7 +80,7 @@ import {
   addComment, addAlert, skipCurrent, setPaused, getItems, rerun, removeItem,
   clearRead, clearAll, pump,
 } from './core/queue.js';
-import { connector, connectBridge, connectDemo, disconnect, setRoom, ingest } from './core/connector.js';
+import { connector, connectBridge, connectDemo, disconnect, setRoom, ingest, simulateTestEvent } from './core/connector.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -381,7 +381,7 @@ function updateConnUI() {
     connecting: ['connecting', 'Conectando'],
     waiting: ['connecting', 'Esperando Live'],
     offline: ['error', 'Sin red'],
-    live: ['live', 'Conectado'],
+    live: ['live', 'En vivo - Conectado'],
     demo: ['demo', 'Demo'],
     error: ['error', 'Error'],
   };
@@ -419,8 +419,8 @@ function updateConnUI() {
     if (banner) {
       banner.style.display = 'block';
       if (bannerDot) bannerDot.className = 'live-status-dot is-live is-pulsing';
-      if (bannerTitle) bannerTitle.textContent = `Conectado: @${escapeHTML(store.runtime.room || '')}`;
-      if (bannerDesc) bannerDesc.textContent = 'Conexión activa con el Live. Leyendo comentarios y alertas.';
+      if (bannerTitle) bannerTitle.textContent = `En vivo - Conectado: @${escapeHTML(store.runtime.room || '')}`;
+      if (bannerDesc) bannerDesc.textContent = 'Recibiendo chat, regalos, seguidores y compartidos en tiempo real.';
     }
   } else if (state === 'demo') {
     if (btnLabel) btnLabel.textContent = 'Detener Demo';
@@ -446,7 +446,7 @@ function updateConnUI() {
       banner.style.display = 'block';
       if (bannerDot) bannerDot.className = 'live-status-dot is-pulsing';
       if (bannerTitle) bannerTitle.textContent = `Conectando con @${escapeHTML(store.runtime.room || '')}…`;
-      if (bannerDesc) bannerDesc.textContent = 'Estableciendo enlace con el servidor de TikTok Live.';
+      if (bannerDesc) bannerDesc.textContent = store.runtime.connLabel || 'Conectando con el servidor en Render…';
     }
   } else if (state === 'offline') {
     if (btnLabel) btnLabel.textContent = 'Conectar al live';
@@ -1133,6 +1133,32 @@ export function bindUI() {
 
   $('#btn-cancel-conn')?.addEventListener('click', () => {
     stopSession();
+  });
+
+  // Simulación de eventos de prueba (Chat, Regalos, Seguidores, Compartidos)
+  $('#btn-sim-chat')?.addEventListener('click', () => {
+    simulateTestEvent('chat');
+    toast('Comentario de prueba enviado al TTS.', 'info');
+  });
+
+  $('#btn-sim-gift')?.addEventListener('click', () => {
+    simulateTestEvent('gift');
+    toast('Regalo de prueba simulado (alerta y TTS).', 'info');
+  });
+
+  $('#btn-sim-follow')?.addEventListener('click', () => {
+    simulateTestEvent('follow');
+    toast('Seguidor de prueba simulado (alerta y TTS).', 'info');
+  });
+
+  $('#btn-sim-share')?.addEventListener('click', () => {
+    simulateTestEvent('share');
+    toast('Compartido de prueba simulado (alerta y TTS).', 'info');
+  });
+
+  $('#btn-sim-burst')?.addEventListener('click', () => {
+    simulateTestEvent('burst');
+    toast('Simulando ráfaga completa de eventos…', 'info');
   });
 
   roomInput?.addEventListener('input', (e) => {
