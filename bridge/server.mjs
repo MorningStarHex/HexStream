@@ -25,6 +25,15 @@ const PORT = Number(getArg('port', process.env.PORT || 8787));
 const HOST = getArg('host', process.env.HOST || '0.0.0.0');
 const DEMO = hasFlag('demo');
 const BRIDGE_KEY = process.env.BRIDGE_KEY || getArg('key', '');
+// Euler Stream documents this credential as an API key. Keep the primary
+// name explicit, but accept the two names commonly used by existing Render
+// services so a redeploy does not silently fall back to unsigned requests.
+const SIGN_API_KEY = String(
+  process.env.SIGN_API_KEY ||
+  process.env.EULER_API_KEY ||
+  process.env.EULERSTREAM_API_KEY ||
+  ''
+).trim();
 const TTL_MS = 3 * 60 * 1000; // Cierra sesiones sin clientes activos
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -221,6 +230,7 @@ export const server = http.createServer(async (req, res) => {
       service: 'hexstream-bridge',
       version: '1.2.0',
       demo: DEMO,
+      signerConfigured: Boolean(SIGN_API_KEY),
       status: 'healthy',
       lastRoom: state.lastRoom,
       sessionsCount: state.sessions.size,
@@ -472,8 +482,8 @@ async function startSession(session) {
   session.conn = null;
 
   // Conexión con TikTok: clase moderna (TikTokLiveConnection, v2.x) con fallback a la legacy.
-  // SIGN_API_KEY (opcional, de eulerstream.com) eleva el límite de firmas gratuitas.
-  const SIGN_API_KEY = process.env.SIGN_API_KEY || '';
+  // La clave se mantiene exclusivamente en el entorno del servidor y eleva
+  // el límite de firmas del sign server de Euler Stream.
   let connection;
   let created = false;
   try {

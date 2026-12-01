@@ -100,3 +100,20 @@ test('Servidor HTTP del bridge responde correctamente en /health', async () => {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('Health check solo informa si el firmador está configurado', async () => {
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const port = server.address().port;
+
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/health`);
+    const body = await res.json();
+    assert.equal(typeof body.signerConfigured, 'boolean');
+    assert.equal(Object.prototype.hasOwnProperty.call(body, 'signApiKey'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(body, 'eulerApiKey'), false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
