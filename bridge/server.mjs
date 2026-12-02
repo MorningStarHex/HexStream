@@ -278,6 +278,104 @@ export const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Búsqueda de sonidos en Myinstants (API remota para APK y Web)
+  if (url.pathname === '/myinstants' || url.pathname === '/api/sounds') {
+    const query = (url.searchParams.get('query') || url.searchParams.get('q') || url.searchParams.get('name') || '').trim();
+    if (!query) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, results: [] }));
+      return;
+    }
+    try {
+      const targetUrl = `https://www.myinstants.com/en/search/?name=${encodeURIComponent(query)}`;
+      const resp = await fetch(targetUrl, {
+        headers: {
+          'Accept': 'text/html,application/xhtml+xml',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!resp.ok) throw new Error(`Myinstants respondió ${resp.status}`);
+      const html = await resp.text();
+      const results = [];
+      const seen = new Set();
+      const blocks = html.split('<div class="instant">').slice(1);
+      for (const block of blocks) {
+        const play = block.match(/<button class="small-button" onclick="play\('([^']+)'[^\"]*\)"/);
+        const link = block.match(/<a\b([^>]*)>([^<]+)<\/a>/);
+        const href = link?.[1]?.match(/\bhref="([^"]+)"/)?.[1];
+        if (!play?.[1] || !href || !link?.[2]) continue;
+        const soundUrl = play[1].startsWith('http') ? play[1] : `https://www.myinstants.com${play[1]}`;
+        if (seen.has(soundUrl)) continue;
+        seen.add(soundUrl);
+        const name = link[2].replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&').trim();
+        results.push({
+          id: href.split('/').filter(Boolean).at(-1) || String(results.length),
+          name,
+          url: soundUrl,
+          pageUrl: href.startsWith('http') ? href : `https://www.myinstants.com${href}`
+        });
+        if (results.length >= 30) break;
+      }
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, results, count: results.length }));
+    } catch (err) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: err.message, results: [] }));
+    }
+    return;
+  }
+
+  // Servicio TTS enriquecido (Voces TikTok + Fallback Google)
+  if (url.pathname === '/tts' || url.pathname === '/api/tts') {
+    const text = (url.searchParams.get('text') || '').trim();
+    const voice = (url.searchParams.get('voice') || 'es_002').trim();
+    if (!text) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Falta parámetro ?text=...' }));
+      return;
+    }
+    try {
+      const isTikTokVoice = /^(es_|en_|fr_|de_|jp_|kr_)/.test(voice);
+      if (isTikTokVoice) {
+        const ttRes = await fetch('https://tiktok-tts.weilnet.workers.dev/api/generation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text.slice(0, 300), voice }),
+          signal: AbortSignal.timeout(8000)
+        });
+        if (ttRes.ok) {
+          const ttData = await ttRes.json();
+          if (ttData?.success && ttData?.data) {
+            res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: true, audio: `data:audio/mp3;base64,${ttData.data}` }));
+            return;
+          }
+        }
+      }
+
+      // Fallback a Google TTS
+      const lang = voice.includes('en') ? 'en-US' : 'es-ES';
+      const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=tw-ob&q=${encodeURIComponent(text.slice(0, 180))}`;
+      const gRes = await fetch(gUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(6000)
+      });
+      if (gRes.ok) {
+        const buf = await gRes.arrayBuffer();
+        const base64 = Buffer.from(buf).toString('base64');
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, audio: `data:audio/mp3;base64,${base64}` }));
+        return;
+      }
+      throw new Error('No se pudo generar el audio TTS');
+    } catch (err) {
+      res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: err.message }));
+    }
+    return;
+  }
+
   // 3. Página de inicio informativa
   if (url.pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
