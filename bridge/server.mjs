@@ -492,7 +492,7 @@ async function startSession(session) {
     if (!Ctor) throw new Error('TikTokLiveConnection no disponible');
     connection = new Ctor(session.room, {
       processInitialData: false,
-      enableExtendedGiftInfo: true,
+      enableExtendedGiftInfo: false,
       fetchRoomInfoOnConnect: true,
       ...(SIGN_API_KEY ? { signApiKey: SIGN_API_KEY } : {}),
     });
@@ -507,7 +507,7 @@ async function startSession(session) {
       const legacy = await import('tiktok-live-connector/legacy');
       connection = new legacy.WebcastPushConnection(session.room, {
         processInitialData: false,
-        enableExtendedGiftInfo: true,
+        enableExtendedGiftInfo: false,
         enableWebsocketUpgrade: true,
         requestPollingIntervalMs: 2000,
         clientParams: {
@@ -624,17 +624,19 @@ function wireEvents(session, connection) {
     broadcast(session, evt);
   };
 
-  // 1. Comentarios de chat
+  // 1. Comentarios de chat (soporta v2 legacy y v3 protobuf)
   connection.on('chat', (data) => {
-    const user = data.uniqueId || data.nickname || 'anónimo';
-    const comment = data.comment || '';
+    const user = data.user?.displayId || data.user?.nickname || data.user?.uniqueId || data.uniqueId || data.nickname || 'anónimo';
+    const comment = data.content || data.comment || data.text || '';
+    const nickname = data.user?.nickname || data.nickname || user;
+    const avatarUrl = data.user?.avatarThumb?.urlList?.[0] || data.profilePictureUrl || null;
     push({
       type: 'chat',
       user,
       comment,
       text: comment,
-      nickname: data.nickname || null,
-      avatarUrl: data.profilePictureUrl || null,
+      nickname,
+      avatarUrl,
       isFollower: data.isFollower === true || data.followRole === 1,
       followRole: data.followRole ?? null,
       isSubscriber: data.isSubscriber === true || data.isSubscriber === 1,
@@ -644,42 +646,62 @@ function wireEvents(session, connection) {
     });
   });
 
-  // 2. Regalos recibidos
+  // 2. Regalos recibidos (soporta v2 legacy y v3 protobuf)
   connection.on('gift', (data) => {
-    const count = data.repeatCount || 1;
-    const diamonds = data.diamondCount || 0;
+    const user = data.user?.displayId || data.user?.nickname || data.user?.uniqueId || data.uniqueId || 'alguien';
+    const count = Number(data.repeatCount || data.comboCount || 1);
+    const diamonds = Number(data.diamondCount || data.fanTicketCount || 0);
     const coins = diamonds && count ? diamonds * count : (diamonds || 0);
+    const giftName = data.gift?.describe || data.gift?.name || data.giftName || data.giftDetails?.giftName || 'un regalo';
+    const avatarUrl = data.user?.avatarThumb?.urlList?.[0] || data.profilePictureUrl || null;
     push({
       type: 'gift',
-      user: data.uniqueId || 'alguien',
-      giftName: data.giftName || data.giftDetails?.giftName || 'un regalo',
+      user,
+      giftName,
       repeatCount: count,
       count,
       diamondCount: diamonds,
       coins,
       isCombo: !data.repeatEnd,
       repeatEnd: Boolean(data.repeatEnd),
-      avatarUrl: data.profilePictureUrl || null,
+      avatarUrl,
       timestamp: Date.now(),
       ts: Date.now(),
     });
   });
 
-  // 3. Compartir el Live
+  // 3. Me gusta (likes)
+  connection.on('like', (data) => {
+    const user = data.user?.displayId || data.user?.nickname || data.uniqueId || 'alguien';
+    const count = Number(data.count || 1);
+    const total = Number(data.total || 0);
+    push({
+      type: 'like',
+      user,
+      count,
+      total,
+      timestamp: Date.now(),
+      ts: Date.now(),
+    });
+  });
+
+  // 4. Compartir el Live
   connection.on('social', (data) => {
-    if (data.displayType === 'pm_mt_guidance_share' || /share/i.test(data.label || '')) {
-      push({ type: 'share', user: data.uniqueId || 'alguien', ts: Date.now() });
+    const user = data.user?.displayId || data.user?.nickname || data.uniqueId || 'alguien';
+    if (data.displayType === 'pm_mt_guidance_share' || /share/i.test(data.label || '') || data.shareType) {
+      push({ type: 'share', user, ts: Date.now() });
     }
   });
 
-  // 4. Nuevos seguidores
+  // 5. Nuevos seguidores
   connection.on('follow', (data) => {
-    push({ type: 'follow', user: data.uniqueId || 'alguien', ts: Date.now() });
+    const user = data.user?.displayId || data.user?.nickname || data.uniqueId || 'alguien';
+    push({ type: 'follow', user, ts: Date.now() });
   });
 
-  // 5. Contador de espectadores
+  // 6. Contador de espectadores
   connection.on('roomUser', (data) => {
-    const count = data.viewerCount ?? data.topViewers?.length;
+    const count = data.total ?? data.totalUser ?? data.viewerCount ?? data.topViewers?.length;
     if (typeof count === 'number') {
       session.viewers = count;
       push({ type: 'viewers', count, ts: Date.now() });
